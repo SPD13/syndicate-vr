@@ -1,0 +1,165 @@
+name: Release
+
+# A tag v* builds every platform and makes a DRAFT release with the files
+# the launcher downloads (docs/releasing.md); publishing it stays a manual
+# step. Run by hand (Actions > Release > Run workflow), it only builds and
+# keeps the files as the run's artifacts.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the files (e.g. 0.1.0-test)'
+        required: true
+        default: '0.0.0-test'
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          install: >-
+            git make autoconf automake libtool zip python
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf mingw-w64-x86_64-ccache
+            mingw-w64-x86_64-SDL2 mingw-w64-x86_64-openal mingw-w64-x86_64-libvorbis
+            mingw-w64-x86_64-libpng mingw-w64-x86_64-glew mingw-w64-x86_64-glm
+            mingw-w64-x86_64-openxr-sdk mingw-w64-x86_64-wildmidi
+      - name: Version
+        run: echo "SWARS_VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Game
+        run: tools/decomp-agent/build.sh --x64
+      - name: Viewer (syndwars-hd, syndwars-vr, swars-music)
+        run: VR_IN_MSYS=1 vr/viewer/build.sh
+      - name: Launcher
+        run: launcher/build.sh "$SWARS_VERSION"
+      - name: Package
+        run: python tools/release/package.py --platform windows-x64 --version "$SWARS_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows-x64
+          path: build/dist/*
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-22.04
+          - platform: linux-arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool pkg-config python3 \
+            libsdl2-dev libopenal-dev libvorbis-dev libpng-dev libwildmidi-dev libglm-dev \
+            libgl-dev libgl1-mesa-dev xorg-dev
+      - name: Version
+        run: echo "SWARS_VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Game
+        run: tools/decomp-agent/build.sh --x64
+      - name: syndwars-hd, swars-music
+        run: vr/viewer/build_unix.sh
+      - name: Launcher
+        run: launcher/build.sh "$SWARS_VERSION"
+      - name: Package
+        run: python3 tools/release/package.py --platform ${{ matrix.platform }} --version "$SWARS_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: build/dist/*
+
+  macos:
+    # the game has not been built on macOS before: a failure here does not
+    # stop the other platforms' release
+    continue-on-error: true
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+      - name: Dependencies
+        run: |
+          brew install autoconf automake libtool pkg-config sdl2 openal-soft libvorbis libpng \
+            wildmidi glm dylibbundler
+          echo "PKG_CONFIG_PATH=$(brew --prefix openal-soft)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
+          echo "GLM_INCLUDE=$(brew --prefix glm)/include" >> "$GITHUB_ENV"
+      - name: Version
+        run: echo "SWARS_VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Game
+        run: tools/decomp-agent/build.sh --x64
+      - name: syndwars-hd, swars-music
+        run: vr/viewer/build_unix.sh
+      - name: Launcher
+        run: launcher/build.sh "$SWARS_VERSION"
+      - name: Package
+        run: python3 tools/release/package.py --platform macos --version "$SWARS_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: build/dist/*
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: build/dist
+          merge-multiple: true
+      - name: HD pack
+        # kept in the release "hd-assets" (docs/releasing.md); each game
+        # release carries it, so the launcher finds it in the latest one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download hd-assets --repo "$GITHUB_REPOSITORY" --pattern 'syndicate-vr-hd-*.zip' \
+            --dir build/dist || echo "no HD pack in the release hd-assets"
+      - name: Manifest
+        run: python3 tools/release/manifest.py --version "${VERSION#v}"
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la build/dist
+          gh release create "$VERSION" --draft --title "Syndicate Wars VR $VERSION" \
+            --notes "Draft: add the release notes, then publish." \
+            build/dist/*.zip build/dist/manifest.json

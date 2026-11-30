@@ -4,6 +4,16 @@
 
 This is continuation of a port project created by Unavowed and Gynvael Coldwind.
 
+## Syndicate Wars VR (this fork)
+
+This fork plays the game in VR, or flat with an upgraded look. To play,
+download the launcher for Windows, Linux or macOS from the
+[releases](https://github.com/SPD13/syndicate-vr/releases). It installs the
+game from your original Syndicate Wars (GOG or CD), plays it in VR or flat,
+keeps it up to date, and turns in-game snapshots (Print Screen) into bug
+reports. See [docs/launcher.md](docs/launcher.md), and
+[docs/releasing.md](docs/releasing.md) for making a release.
+
 ## About
 
 **Syndicate Wars Fan Expansion** is a port of the 1996 DOS game

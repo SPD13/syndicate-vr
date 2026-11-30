@@ -130,7 +130,16 @@ lack clobber lists and break under optimisation.
   drawn by the GL renderers with the game's camera (`desk_proj.h`) under
   the game's 2D layer (`swcore_set_world_drawn_hook()`); the game still
   draws its world, so it plays the same. Options:
-  `docs/vr-viewer-options.md` (keep it up to date).
+  `docs/vr-viewer-options.md` (keep it up to date). Print Screen saves a
+  bug-report snapshot (`snapshot.h`). `syndwars-hd` also builds on Linux
+  and macOS (`build_unix.sh`; `common.h` keeps Windows, GLEW and OpenXR
+  to Windows).
+- Players use the launcher (`launcher/`, Go + Fyne, `launcher/build.sh`,
+  `go test ./...` in `launcher/`; `docs/launcher.md`): it installs from
+  the original game, plays, updates from GitHub releases and makes bug
+  reports. Releases: `.github/workflows/release.yaml` on a `v*` tag,
+  `tools/release/` (package, manifest, HD pack, a fake GitHub for tests;
+  `docs/releasing.md`).
 - The direction: one C core, front ends per target (SDL desktop, VR,
   mobile), solo play only. Keep `swcore.h` free of game headers
   (`<stdint.h>` types only) and add to it, don't change it

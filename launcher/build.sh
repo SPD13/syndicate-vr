@@ -16,7 +16,7 @@ export CGO_ENABLED=1
 LDFLAGS="-s -w -X main.Version=$VERSION"
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*)
-    if [ -d /c/msys64/mingw64/bin ]; then
+    if ! command -v gcc >/dev/null && [ -d /c/msys64/mingw64/bin ]; then
         export PATH="/c/msys64/mingw64/bin:$PATH"
     fi
     go build -trimpath -ldflags "$LDFLAGS -H windowsgui" -o "$OUT/syndicate-vr-launcher.exe" .
