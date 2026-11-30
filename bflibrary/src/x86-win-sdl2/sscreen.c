@@ -1217,7 +1217,9 @@ TbResult LbScreenSwap(void)
         }
     }
     // Flip the image displayed on Screen Surface
-    if (ret == Lb_SUCCESS) {
+    // (a hidden window, its frames shown by a front end: nothing to show;
+    // X11 refuses drawing into a window not mapped)
+    if ((ret == Lb_SUCCESS) && !lbScreenWindowHidden) {
         // Copy the window surface to the screen
         blresult = SDL_UpdateWindowSurface(lbWindow);
         if (blresult < 0) {
@@ -1256,7 +1258,9 @@ TbResult LbScreenSwapClear(TbPixel colour)
         }
     }
     // Flip the image displayed on Screen Surface
-    if (ret == Lb_SUCCESS) {
+    // (a hidden window, its frames shown by a front end: nothing to show;
+    // X11 refuses drawing into a window not mapped)
+    if ((ret == Lb_SUCCESS) && !lbScreenWindowHidden) {
         // Copy the window surface to the screen
         blresult = SDL_UpdateWindowSurface(lbWindow);
         if (blresult < 0) {
@@ -1313,7 +1317,9 @@ TbResult LbScreenSwapBox(ubyte *sourceBuf, s32 sourceX, s32 sourceY,
         }
     }
     // Flip the image displayed on Screen Surface
-    if (ret == Lb_SUCCESS) {
+    // (a hidden window, its frames shown by a front end: nothing to show;
+    // X11 refuses drawing into a window not mapped)
+    if ((ret == Lb_SUCCESS) && !lbScreenWindowHidden) {
         // Copy the window surface to the screen
         blresult = SDL_UpdateWindowSurface(lbWindow);
         if (blresult < 0) {
