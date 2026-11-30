@@ -59,6 +59,10 @@ g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DSWARS_VERSION="\"$V
     -Wl,--start-group "$GAME/lib/libswrender.a" "$GAME/lib/libswworld.a" "$GAME/lib/libbullfrog.a" \
     "$GAME/lib/libbfsound.a" -Wl,--end-group \
     $SYSLIBS
+# the music converter the launcher runs at install (util/swars-music.c),
+# linked statically: it needs no DLL of its own
+gcc -O2 -Wall -Wno-format-truncation -static -o "$OUT/swars-music.exe" "$REPO/util/swars-music.c" \
+    -lvorbisenc -lvorbis -logg -lm
 # the upgraded look's font (text.h), next to the program
 mkdir -p "$OUT/fonts"
 cp -u "$HERE/fonts/ShareTechMono-Regular.ttf" "$HERE/fonts/OFL.txt" "$OUT/fonts/"

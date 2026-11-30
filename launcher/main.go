@@ -29,6 +29,7 @@ func main() {
 	lang := flag.String("lang", "eng", "with --install-from: the language (eng, fre, ger, ita, pol, spa, swe)")
 	noMusic := flag.Bool("no-music", false, "with --install-from: no music")
 	play := flag.String("play", "", "play (flat or vr) without the window, and wait for the game's end")
+	update := flag.Bool("update", false, "install the latest release (game, HD models, launcher) without the window")
 	gameArgs := flag.String("game-args", "", "with --play: options for the game (e.g. --mission 0,1)")
 	flag.Parse()
 
@@ -46,8 +47,8 @@ func main() {
 	if *gameArgs != "" {
 		cfg.ExtraArgs = *gameArgs
 	}
-	if *installFrom != "" || *play != "" {
-		os.Exit(headless(cfg, *installFrom, *lang, !*noMusic, *localBuild, *play))
+	if *installFrom != "" || *play != "" || *update {
+		os.Exit(headless(cfg, *installFrom, *lang, !*noMusic, *localBuild, *play, *update))
 	}
 	a := app.NewWithID("io.github.spd13.syndicate-vr")
 	u := NewUI(a, cfg)
@@ -64,7 +65,7 @@ func main() {
 
 // headless installs and plays without the window; the exit code says how
 // it went.
-func headless(cfg Config, from, lang string, music bool, localBuild, play string) int {
+func headless(cfg Config, from, lang string, music bool, localBuild, play string, update bool) int {
 	l := Layout{Root: cfg.Root}
 	ctx := context.Background()
 	last := ""
@@ -109,6 +110,38 @@ func headless(cfg Config, from, lang string, music bool, localBuild, play string
 		cfg.Source, cfg.Language = src.Picked, lang
 		_ = cfg.Save()
 		fmt.Println("installed in", l.Root)
+	}
+	if update {
+		fmt.Println("launcher", Version, "game", orNone(l.CurrentVersion()), "HD", orNone(l.HDVersion()))
+		rel, man, err := LatestRelease(ctx)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return 1
+		}
+		fmt.Println("latest release:", man.Version)
+		if CompareVersions(man.Version, l.CurrentVersion()) > 0 || l.CurrentVersion() == "local" {
+			if err := InstallGameVersion(ctx, l, rel, man, report); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+		}
+		if man.HD != nil && l.HDVersion() != man.HD.Version && (l.HDVersion() != "" || cfg.Look == "upgraded") {
+			if err := InstallHD(ctx, l, rel, man, report); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+		}
+		if Version != "dev" && CompareVersions(man.Version, Version) > 0 {
+			if _, ok := man.Launcher[Platform()]; ok {
+				// restarts the new launcher with the same options: it
+				// finds everything up to date
+				if err := SelfUpdate(ctx, l, rel, man, report); err != nil {
+					fmt.Fprintln(os.Stderr, "error:", err)
+					return 1
+				}
+			}
+		}
+		fmt.Println("up to date: game", l.CurrentVersion(), "HD", orNone(l.HDVersion()), "launcher", Version)
 	}
 	if play != "" {
 		r, err := LaunchGame(l, cfg, Mode(play))
