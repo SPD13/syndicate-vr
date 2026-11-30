@@ -231,6 +231,38 @@ screen, which keeps its proportions (black bars around it).
 | `--click X Y SECONDS BUTTON` | off | `syndwars-hd.exe`: a click at window point X, Y (button 1 left, 3 right), through the game's own input. |
 | `SWARS_HD_GL_CLASSIC=1` | off | `syndwars-hd.exe`, upgraded look: the world in GL without the models, to compare with the game's frame. |
 
+## Snapshots (bug reports)
+
+**Print Screen** (the desktop window), or the **centring button held a
+second** in the headset (Touch: the left menu button; Index: the left
+trackpad press; Steam Frame: the left grip), saves a snapshot in a
+folder of its own, `<snapshots>/YYYY-MM-DD_HH-MM-SS/` (`snapshot.h`):
+
+| File | Content |
+|---|---|
+| `desktop.png` | The desktop window as shown (when it shows the viewer's drawing) |
+| `game.png` | The game's own frame (its 8-bit screen) |
+| `vr_left.png`, `vr_right.png` | The headset's eyes |
+| `state.json` | Versions, OS, GPU, OpenXR runtime and headset, command line, looks, frame times, mission state (turn, map, objective, camera, the agents) |
+| `world.bin` | The world block of that turn, as `--dump-block` writes it |
+| `viewer.log` | The log's last 2000 lines |
+| `error.log` | The game's own log (its last MB) |
+
+The home folder is written `~` in the logs and the command line. The
+folder is written as `NAME.tmp` and renamed when complete. "SNAPSHOT
+SAVED" shows over the table in the headset; the desktop window's title
+says it for 3 seconds.
+
+| Option | Default | Impact |
+|---|---|---|
+| `--snapshot-dir DIR` | SDL's settings folder, `SyndWarsFX/snapshots` | Where the snapshots go (the launcher gives its own). |
+| `--log FILE` | none | The log goes to that file too. |
+| `--launcher-version V` | none | Written into `state.json`. |
+| `--key NAME SECONDS` | none | A key pressed at that time, as SDL names it (e.g. `PrintScreen`), a test; `syndwars-hd.exe` too. |
+
+`build.sh` writes the version into the programs: `$SWARS_VERSION`, else
+`git describe`.
+
 ## Display and testing
 
 | Option | Default | Impact |

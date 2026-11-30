@@ -461,6 +461,27 @@ public:
     /** Turns whose world poll() has read. */
     uint32_t turns_seen() const { return seen_turns_; }
 
+    /** A copy of the world block as the game last wrote it whole (for the
+     * snapshots: the same bytes --dump-block writes); false if the game kept
+     * writing it. */
+    bool copy_block(std::vector<uint8_t> &out) const
+    {
+        auto *hdr = reinterpret_cast<const volatile SwvHeader *>(block_.data());
+        for (int attempt = 0; attempt < 50; attempt++) {
+            uint32_t seq1 = hdr->seq;
+            if (seq1 & 1) {
+                std::this_thread::yield();
+                continue;
+            }
+            std::atomic_thread_fence(std::memory_order_acquire);
+            out.assign(block_.begin(), block_.end());
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if (hdr->seq == seq1)
+                return true;
+        }
+        return false;
+    }
+
     /** Whether a text box of the game has the focus. */
     bool text_focus() const { return edit_flag != 0; }
 

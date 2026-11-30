@@ -32,15 +32,18 @@ mkdir -p "$OUT"
 if [ ! -f "$OUT/third_party.o" ] || [ "$HERE/third_party.cpp" -nt "$OUT/third_party.o" ]; then
     g++ -std=c++17 -O2 -c -o "$OUT/third_party.o" "$HERE/third_party.cpp"
 fi
+# the version the snapshots and the launcher see: SWARS_VERSION (the
+# release's tag), else git describe
+VERSION="${SWARS_VERSION:-$(git -C "$REPO" describe --tags --always --dirty 2>/dev/null || echo dev)}"
 SYSLIBS="-lmingw32 -lSDL2main -lSDL2 -lglew32 -lopengl32 -lopenxr_loader -lopenal -lvorbisfile -lpng16"
 # the table build: the game core alone
-g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DVR_DESKTOP_GAME=0 \
+g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DSWARS_VERSION="\"$VERSION\"" -DVR_DESKTOP_GAME=0 \
     -I"$REPO/src" -o "$OUT/syndwars-vr-table.exe" "$HERE/main.cpp" "$OUT/third_party.o" \
     -Wl,--start-group "$GAME/src/libswarsview.a" "$GAME/src/libswarscore.a" "$GAME/src/libswarsnull.a" \
     "$GAME/lib/libswworld.a" "$GAME/lib/libbullfrog.a" "$GAME/lib/libbfsound.a" -Wl,--end-group \
     $SYSLIBS
 # the game build: the whole libraries, as syndwarsfx links them
-g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DVR_DESKTOP_GAME=1 \
+g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DSWARS_VERSION="\"$VERSION\"" -DVR_DESKTOP_GAME=1 \
     -I"$REPO/src" -o "$OUT/syndwars-vr.exe" "$HERE/main.cpp" "$OUT/third_party.o" \
     -Wl,--whole-archive "$GAME/src/libswarscore.a" "$GAME/src/libswarsfe.a" "$GAME/src/libswarstest.a" \
     "$GAME/src/libswarsview.a" -Wl,--no-whole-archive \
@@ -49,7 +52,7 @@ g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DVR_DESKTOP_GAME=1 \
     $SYSLIBS
 # the desktop game with its world drawn by the viewer's renderers, in
 # either look, under the game's 2D layer (F7 switches)
-g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DVR_DESKTOP_GAME=1 \
+g++ -std=c++17 -O2 -g -Wall -Wno-unused-function -mconsole -DSWARS_VERSION="\"$VERSION\"" -DVR_DESKTOP_GAME=1 \
     -I"$REPO/src" -o "$OUT/syndwars-hd.exe" "$HERE/hd_main.cpp" "$OUT/third_party.o" \
     -Wl,--whole-archive "$GAME/src/libswarscore.a" "$GAME/src/libswarsfe.a" "$GAME/src/libswarstest.a" \
     "$GAME/src/libswarsview.a" -Wl,--no-whole-archive \

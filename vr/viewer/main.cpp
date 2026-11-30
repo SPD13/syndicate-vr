@@ -61,6 +61,7 @@
 #if VR_DESKTOP_GAME
 #include "desk_window.h"
 #endif
+#include "snapshot.h"
 #include "xr.h"
 
 /******************************************************************************/
@@ -162,6 +163,15 @@ int main(int argc, char **argv)
     // headset's; F7 in it switches
     bool desk_hd = true;
     int desk_look = -1;
+    // the snapshots (snapshot.h): Print Screen, or the centring button
+    // held a second in the headset
+    SnapshotWriter snaps;
+    std::string launcher_version;
+    bool snap_pending = false;
+    const char *snap_trigger = "key";
+    double center_down_at = -1, snap_toast_until = 0;
+    bool center_fired = false;
+    FrameTimes frame_times;
     // the whole map drawn around the table, or only the square on it
     bool whole_world = true;
     // the fog of war (fog.h): on unless --no-fog; G, the right grip
@@ -183,6 +193,12 @@ int main(int argc, char **argv)
             g_screen.width = std::clamp((float)atof(argv[++i]), 0.5f, 5.0f);
         } else if (!strcmp(argv[i], "--data") && i + 1 < argc) {
             data_dir = argv[++i];
+        } else if (!strcmp(argv[i], "--snapshot-dir") && i + 1 < argc) {
+            snaps.set_dir(argv[++i]);
+        } else if (!strcmp(argv[i], "--log") && i + 1 < argc) {
+            log_to_file(argv[++i]);
+        } else if (!strcmp(argv[i], "--launcher-version") && i + 1 < argc) {
+            launcher_version = argv[++i];
         } else if (!strcmp(argv[i], "--desktop-look") && i + 1 < argc) {
             desk_look = !strcmp(argv[++i], "upgraded") ? 1 : 0;
         } else if (!strcmp(argv[i], "--desktop-window") && i + 1 < argc) {
@@ -417,6 +433,8 @@ int main(int argc, char **argv)
         SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
         SDL_ShowWindow(win);
         logf("desktop window: %s look (F7 switches)", g_hd.upgraded ? "upgraded" : "classic");
+    } else {
+        lbEventFilterHook = &snapshot_key_filter; // Print Screen only
     }
     std::vector<GpuVert> desk_people, desk_glows;
     std::vector<People::ModelPlace> desk_places;
@@ -425,6 +443,60 @@ int main(int argc, char **argv)
     (void)desk_hd;
     (void)desk_look;
 #endif
+    // the snapshots' folder, made absolute before the game changes folder
+    logf("snapshots: %s", snap_redact(snaps.dir()).c_str());
+    // a snapshot: the pictures of this frame (the desktop window's, read
+    // before its swap, when it shows the viewer's), the eyes, the state
+    auto finish_snapshot = [&](bool read_desktop) {
+        if (!snap_pending)
+            return;
+        snap_pending = false;
+        SnapshotWriter::Job job;
+        if (read_desktop) {
+            int dw = 0, dh = 0;
+            SDL_GL_GetDrawableSize(win, &dw, &dh);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+            glReadBuffer(GL_BACK);
+            job.images.push_back(snap_read_pixels("desktop", dw, dh));
+        }
+        SnapInfo si;
+        si.program = VR_DESKTOP_GAME ? "syndwars-vr" : "syndwars-vr-table";
+        si.trigger = snap_trigger;
+        si.command_line = snap_command_line(argc, argv);
+        si.launcher_version = launcher_version;
+        si.headset_look = look.enabled ? "upgraded" : "classic";
+#if VR_DESKTOP_GAME
+        if (desk_hd) {
+            si.desktop_look = g_hd.upgraded ? "upgraded" : "classic";
+            const DeskWindow::Frame &sh = desk.shown();
+            if (sh.ready)
+                job.images.push_back(snap_from_indexed("game", sh.w, sh.h, sh.px, sh.pal));
+        } else {
+            si.desktop_look = "game window";
+        }
+        std::vector<uint8_t> block;
+        if (core.copy_block(block))
+            job.blobs.push_back({"world.bin", std::move(block)});
+#endif
+        if (use_xr) {
+            XrApp::Capture eyes[2];
+            if (xr.take_eyes(eyes)) {
+                job.images.push_back(snap_from_gl_rows("vr_left", eyes[0].w, eyes[0].h, eyes[0].rgb));
+                if (eyes[1].w > 0)
+                    job.images.push_back(snap_from_gl_rows("vr_right", eyes[1].w, eyes[1].h, eyes[1].rgb));
+            }
+            si.xr_runtime = xr.runtime_name();
+            si.xr_system = xr.system_name();
+        }
+        si.fog = g_fog.enabled;
+        si.frame_ms_avg = frame_times.avg();
+        si.frame_ms_max = frame_times.peak();
+        job.texts.push_back({"state.json", snap_state_json(si, snap)});
+        job.texts.push_back({"viewer.log", snap_redact(log_recent())});
+        job.copies.push_back({std::filesystem::absolute("error.log").string(), "error.log"});
+        snaps.save(std::move(job));
+        snap_toast_until = now_seconds() + 3.0;
+    };
     // the headset's look switched (L, B): the desktop window follows it,
     // so the upgraded models show on both (F7 still switches the desktop
     // window alone)
@@ -508,6 +580,10 @@ int main(int argc, char **argv)
                     whole_world = !whole_world;
                     logf("world: %s", whole_world ? "whole" : "table only");
                     break;
+                case SDLK_PRINTSCREEN:
+                    snap_pending = true;
+                    snap_trigger = "key";
+                    break;
                 case SDLK_l:
                     look.enabled = !look.enabled;
                     look_switched();
@@ -542,7 +618,12 @@ int main(int argc, char **argv)
                 logf("desktop window: %s look", g_hd.upgraded ? "upgraded" : "classic");
             desk.take_frames(core);
         }
+        if (desk_take_snapshot()) {
+            snap_pending = true;
+            snap_trigger = "key";
+        }
 #endif
+        frame_times.tick(t);
 #if VR_DESKTOP_GAME
         {
             static std::vector<uint8_t> spx;
@@ -877,6 +958,19 @@ int main(int argc, char **argv)
         const SwvHud &hd = snap.hud;
         VrHud::Panels pn =
             menus ? VrHud::Panels() : vrhud.panels(hud, snap, use_xr, wrist_ray, world_ray[1], tv, eye_world, pst, t);
+        if (t < snap_toast_until) {
+            // "snapshot saved", over the table, facing the viewer
+            glm::vec3 to_eye = eye_world - tv.anchor;
+            to_eye.y = 0;
+            if (glm::length(to_eye) > 0.01f) {
+                glm::vec3 up(0, 1, 0), right = glm::normalize(glm::cross(up, glm::normalize(to_eye)));
+                static const float kToast[3] = {1.0f, 0.85f, 0.3f};
+                const char *msg = "SNAPSHOT SAVED";
+                float px = 0.0025f;
+                hud.text(tv.anchor + up * 0.35f - right * (px * 6.0f * (float)strlen(msg) * 0.5f), right, up, px, msg,
+                         kToast);
+            }
+        }
         const Panel &panel = pn.wrist;
         const std::vector<int> &weapon_rows = pn.weapon_rows;
         int hover_row = pn.hover_row;
@@ -1318,6 +1412,21 @@ int main(int argc, char **argv)
                 placed = false;
                 place_forward = true;
             }
+            // the centring button held a second: a snapshot
+            if (in.center_held) {
+                if (center_down_at < 0)
+                    center_down_at = t;
+                else if (!center_fired && t - center_down_at >= 1.0) {
+                    center_fired = true;
+                    snap_pending = true;
+                    snap_trigger = "controller";
+                }
+            } else {
+                center_down_at = -1;
+                center_fired = false;
+            }
+            if (snap_pending)
+                xr.capture_eyes();
             XrTime xt = 0;
             xr.frame(draw_scene, xt);
             {
@@ -1396,6 +1505,8 @@ int main(int argc, char **argv)
                                   (win_w + sw) / 2, (win_h + sh) / 2, GL_COLOR_BUFFER_BIT, GL_LINEAR);
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
             }
+            if (!(VR_DESKTOP_GAME && desk_hd))
+                finish_snapshot(!VR_DESKTOP_GAME);
             if (!VR_DESKTOP_GAME)
                 SDL_GL_SwapWindow(win);
 #if VR_DESKTOP_GAME
@@ -1414,6 +1525,7 @@ int main(int argc, char **argv)
                     rend.upload_glows(desk_glows);
                     look.eye_map = desk_eye;
                 });
+                finish_snapshot(true);
                 SDL_GL_SwapWindow(win);
             }
 #endif
@@ -1426,6 +1538,7 @@ int main(int argc, char **argv)
                 screenshot = nullptr;
                 quit = true;
             }
+            finish_snapshot(!VR_DESKTOP_GAME);
             SDL_GL_SwapWindow(win);
             // the desktop game without a headset (a test): its window is
             // the one shown, ours hidden and unpaced

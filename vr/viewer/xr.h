@@ -47,10 +47,16 @@ public:
         XrInstanceProperties ip{XR_TYPE_INSTANCE_PROPERTIES};
         xrGetInstanceProperties(instance_, &ip);
         logf("OpenXR runtime: %s", ip.runtimeName);
+        runtime_name_ = ip.runtimeName;
 
         XrSystemGetInfo si{XR_TYPE_SYSTEM_GET_INFO};
         si.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
         XR_CHECK(xrGetSystem(instance_, &si, &system_));
+        {
+            XrSystemProperties sp{XR_TYPE_SYSTEM_PROPERTIES};
+            if (XR_SUCCEEDED(xrGetSystemProperties(instance_, system_, &sp)))
+                system_name_ = sp.systemName;
+        }
 
         PFN_xrGetOpenGLGraphicsRequirementsKHR getreq = nullptr;
         XR_CHECK(xrGetInstanceProcAddr(instance_, "xrGetOpenGLGraphicsRequirementsKHR",
@@ -292,6 +298,7 @@ public:
         glm::vec2 pan{0}, zoom{0};
         bool follow_pressed = false, recenter_pressed = false, look_pressed = false, world_pressed = false, fog_pressed = false;
         bool center_pressed = false; // centre the view on the selected agent
+        bool center_held = false;    // held a second: a snapshot (snapshot.h)
         bool trig_pressed[2] = {false, false}; // left, right
         bool trig_held[2] = {false, false};
         bool alt_pressed = false, alt_held = false; // the right click on the HUD
@@ -362,6 +369,7 @@ public:
             return XR_SUCCEEDED(xrGetActionStateBoolean(session_, &g, &st)) && st.isActive && st.currentState;
         };
         in.trig_held[0] = held(act_trig_l_);
+        in.center_held = held(act_center_);
         in.trig_held[1] = held(act_trig_r_);
         in.alt_pressed = pressed(act_alt_r_);
         in.alt_held = held(act_alt_r_);
@@ -455,6 +463,20 @@ public:
                     glDisable(GL_FRAMEBUFFER_SRGB);
                     if (i == 0)
                         last_left_ = {e.fbo, e.w, e.h};
+                    if (capture_ && i < 2) {
+                        // a snapshot: this eye as drawn, before the
+                        // runtime takes the image back
+                        Capture &c = capture_eyes_[i];
+                        c.w = e.w;
+                        c.h = e.h;
+                        c.rgb.resize((size_t)e.w * e.h * 3);
+                        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                        glReadPixels(0, 0, e.w, e.h, GL_RGB, GL_UNSIGNED_BYTE, c.rgb.data());
+                        if (i + 1 == nv || i == 1) {
+                            capture_ = false;
+                            captured_ = true;
+                        }
+                    }
                     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
                     XrSwapchainImageReleaseInfo ri{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
@@ -485,6 +507,25 @@ public:
         int w = 0, h = 0;
     };
     Mirror last_left() const { return last_left_; }
+
+    /** The eyes' images as drawn (rows bottom-up, RGB), for a snapshot:
+     * asked for with capture_eyes(), taken with take_eyes() once drawn. */
+    struct Capture {
+        int w = 0, h = 0;
+        std::vector<uint8_t> rgb;
+    };
+    void capture_eyes() { capture_ = true; }
+    bool take_eyes(Capture out[2])
+    {
+        if (!captured_)
+            return false;
+        captured_ = false;
+        for (int i = 0; i < 2; i++)
+            out[i] = std::move(capture_eyes_[i]);
+        return true;
+    }
+    const std::string &runtime_name() const { return runtime_name_; }
+    const std::string &system_name() const { return system_name_; }
     bool running() const { return running_; }
     // True once, when the headset is first put on and the app gets focus.
     bool take_space_changed()
@@ -550,4 +591,7 @@ private:
     XrSpace aim_space_[2] = {XR_NULL_HANDLE, XR_NULL_HANDLE};
     XrTime last_time_ = 0;
     Mirror last_left_;
+    bool capture_ = false, captured_ = false;
+    Capture capture_eyes_[2];
+    std::string runtime_name_, system_name_;
 };

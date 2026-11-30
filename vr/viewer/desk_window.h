@@ -30,6 +30,8 @@ static struct {
     std::atomic<int> vx{0}, vy{0}, vw{1}, vh{1};
     std::atomic<bool> upgraded{false};
     std::atomic<int> toggles{0};
+    // Print Screen presses: a snapshot each (snapshot.h)
+    std::atomic<int> snapshots{0};
 } g_hd;
 
 // The game's events, on its thread: this window's mouse becomes the
@@ -76,6 +78,12 @@ static unsigned char hd_event_filter(const void *p)
         if (ev->key.keysym.sym == SDLK_F7) {
             if (ev->type == SDL_KEYDOWN && !ev->key.repeat)
                 g_hd.toggles++;
+            return 1;
+        }
+        if (ev->key.keysym.sym == SDLK_PRINTSCREEN) {
+            // the game maps no key to it
+            if (ev->type == SDL_KEYDOWN && !ev->key.repeat)
+                g_hd.snapshots++;
             return 1;
         }
         return 0;
@@ -361,6 +369,30 @@ static void desk_save_look(bool upgraded)
         return;
     fputs(upgraded ? "upgraded\n" : "classic\n", f);
     fclose(f);
+}
+
+// With the game's own window (syndwars-vr.exe --desktop-window game, or no
+// headset): only Print Screen is taken, for the snapshots.
+static unsigned char snapshot_key_filter(const void *p)
+{
+    const SDL_Event *ev = static_cast<const SDL_Event *>(p);
+    if ((ev->type == SDL_KEYDOWN || ev->type == SDL_KEYUP) && ev->key.keysym.sym == SDLK_PRINTSCREEN) {
+        if (ev->type == SDL_KEYDOWN && !ev->key.repeat)
+            g_hd.snapshots++;
+        return 1;
+    }
+    return 0;
+}
+
+// Print Screen pressed since the last call: a snapshot.
+static bool desk_take_snapshot()
+{
+    static int seen = 0;
+    int n = g_hd.snapshots.load();
+    if (n == seen)
+        return false;
+    seen = n;
+    return true;
 }
 
 // F7 pressed since the last call (on the game's thread): the other look.

@@ -19,7 +19,10 @@
 // Options: --mission C,M (else the whole game, intro and menus first),
 //          --data DIR (game data, default %SWARS_GAMEDATA%),
 //          --look classic|upgraded, --assets DIR (the assets repository),
-//          --window WxH, --screenshot FILE SECONDS (the window, then quit).
+//          --window WxH, --screenshot FILE SECONDS (the window, then quit),
+//          --snapshot-dir DIR (Print Screen's snapshots: snapshot.h),
+//          --log FILE (the log there too), --launcher-version V (for the
+//          snapshots), --key NAME SECONDS (a simulated key, as SDL names it).
 
 #ifndef VR_DESKTOP_GAME
 #define VR_DESKTOP_GAME 1
@@ -33,6 +36,7 @@
 #include "table_view.h"
 #include "look_upgraded.h"
 #include "desk_window.h"
+#include "snapshot.h"
 
 /******************************************************************************/
 
@@ -82,6 +86,14 @@ int main(int argc, char **argv)
         int step;
     };
     std::vector<SimClick> clicks;
+    struct SimKey {
+        SDL_Keycode key;
+        double at;
+        bool done;
+    };
+    std::vector<SimKey> keys;
+    SnapshotWriter snaps;
+    std::string launcher_version;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--mission") && i + 1 < argc) {
             if (sscanf(argv[++i], "%u,%u", &campaign, &mission) != 2) {
@@ -111,8 +123,20 @@ int main(int argc, char **argv)
         } else if (!strcmp(argv[i], "--screenshot") && i + 2 < argc) {
             screenshot = argv[++i];
             screenshot_after = atof(argv[++i]);
+        } else if (!strcmp(argv[i], "--snapshot-dir") && i + 1 < argc) {
+            snaps.set_dir(argv[++i]);
+        } else if (!strcmp(argv[i], "--log") && i + 1 < argc) {
+            log_to_file(argv[++i]);
+        } else if (!strcmp(argv[i], "--launcher-version") && i + 1 < argc) {
+            launcher_version = argv[++i];
+        } else if (!strcmp(argv[i], "--key") && i + 2 < argc) {
+            const char *name = argv[++i];
+            keys.push_back({SDL_GetKeyFromName(name), atof(argv[++i]), false});
+            if (keys.back().key == SDLK_UNKNOWN)
+                logf("--key: no key %s", name);
         }
     }
+    logf("Syndicate Wars HD %s", SWARS_VERSION);
 
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -189,6 +213,11 @@ int main(int argc, char **argv)
         SDL_free(base);
     }
 
+    // the snapshots' folder, made absolute before the game changes folder
+    logf("snapshots: %s", snap_redact(snaps.dir()).c_str());
+    FrameTimes frame_times;
+    double title_until = 0;
+
     // the game: its window hidden, its events seen here first
     DesktopGameWorld core;
     DeskWindow desk;
@@ -228,6 +257,22 @@ int main(int argc, char **argv)
                 logf("simulated click %d at %d,%d", c.button, c.x, c.y);
             c.step++;
         }
+        for (SimKey &k : keys) {
+            // as this window's key, which the game's thread reads
+            if (k.done || t < t_start + k.at)
+                continue;
+            k.done = true;
+            SDL_Event e{};
+            e.type = SDL_KEYDOWN;
+            e.key.windowID = g_hd.window_id;
+            e.key.keysym.sym = k.key;
+            e.key.keysym.scancode = SDL_GetScancodeFromKey(k.key);
+            SDL_PushEvent(&e);
+            e.type = SDL_KEYUP;
+            SDL_PushEvent(&e);
+            logf("simulated key %s", SDL_GetKeyName(k.key));
+        }
+        frame_times.tick(t);
         // F7 (on the game's thread): the other look
         if (desk_take_toggle())
             logf("look: %s", g_hd.upgraded ? "upgraded" : "classic");
@@ -264,6 +309,39 @@ int main(int argc, char **argv)
             rend.upload_glows(glow_verts);
         });
 
+        if (desk_take_snapshot()) {
+            // Print Screen: the window as drawn, the game's frame, the state
+            int dw = 0, dh = 0;
+            SDL_GL_GetDrawableSize(win, &dw, &dh);
+            SnapshotWriter::Job job;
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+            glReadBuffer(GL_BACK);
+            job.images.push_back(snap_read_pixels("desktop", dw, dh));
+            const DeskWindow::Frame &sh = desk.shown();
+            if (sh.ready)
+                job.images.push_back(snap_from_indexed("game", sh.w, sh.h, sh.px, sh.pal));
+            SnapInfo si;
+            si.program = "syndwars-hd";
+            si.trigger = "key";
+            si.command_line = snap_command_line(argc, argv);
+            si.launcher_version = launcher_version;
+            si.desktop_look = g_hd.upgraded ? "upgraded" : "classic";
+            si.frame_ms_avg = frame_times.avg();
+            si.frame_ms_max = frame_times.peak();
+            job.texts.push_back({"state.json", snap_state_json(si, snap)});
+            job.texts.push_back({"viewer.log", snap_redact(log_recent())});
+            std::vector<uint8_t> block;
+            if (core.copy_block(block))
+                job.blobs.push_back({"world.bin", std::move(block)});
+            job.copies.push_back({std::filesystem::absolute("error.log").string(), "error.log"});
+            snaps.save(std::move(job));
+            SDL_SetWindowTitle(win, "Syndicate Wars HD - snapshot saved");
+            title_until = t + 3.0;
+        }
+        if (title_until > 0 && t > title_until) {
+            SDL_SetWindowTitle(win, "Syndicate Wars HD");
+            title_until = 0;
+        }
         if (screenshot && t - t_start > screenshot_after) {
             int dw = 0, dh = 0;
             SDL_GL_GetDrawableSize(win, &dw, &dh);
