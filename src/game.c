@@ -343,12 +343,17 @@ bool game_initialise(void)
     return true;
 }
 
+TbBool game_host_quits = false;
+
 void game_handle_sdl_events(void)
 {
     TbBool contn;
     contn = LbWindowsControl();
     if (!contn) {
-        game_quit();
+        if (game_host_quits)
+            exit_game = 1;
+        else
+            game_quit();
     }
 }
 

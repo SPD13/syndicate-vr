@@ -31,7 +31,7 @@ extern "C" {
 /******************************************************************************/
 
 /** Version of this interface; grows when functions are added. */
-#define SWCORE_API_VERSION 7
+#define SWCORE_API_VERSION 8
 
 /** Sets the game up as the executable would: reads the command line options
  * (the same as syndwarsfx, e.g. "-m 1,2" to start a mission), the config
@@ -96,6 +96,13 @@ void swcore_set_world_drawing(int enabled);
  * (the pixels that changed since). Only reads; NULL removes it. */
 typedef void (*SwcWorldDrawnHook)(const unsigned char *pixels, int32_t pitch, int32_t width, int32_t height);
 void swcore_set_world_drawn_hook(SwcWorldDrawnHook hook);
+
+/** With on, the window's quit request (closing it, SDL_QUIT) ends the game
+ * as its menus' Quit does: swcore_step() returns 0 and the front end calls
+ * swcore_shutdown(); off (the default), it ends the process at once, as
+ * the desktop game does. For a front end running the game on a thread of
+ * its own, whose windows and files must close in order. (API 8) */
+void swcore_set_host_quits(int on);
 
 /** Fixes of original bugs that change how the game plays. They are on by
  * default (SWCORE_FIXES_DEFAULT); swcore_set_fixes(0), or the command line

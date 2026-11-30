@@ -665,4 +665,9 @@ void swcore_set_world_drawn_hook(SwcWorldDrawnHook hook)
     lvdraw_world_drawn_hook = (LvWorldDrawnHook)hook;
 }
 
+void swcore_set_host_quits(int on)
+{
+    game_host_quits = (on != 0);
+}
+
 /******************************************************************************/

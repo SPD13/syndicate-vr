@@ -52,7 +52,7 @@ if [ "$OS" = Darwin ]; then
 else
     WHOLE="-Wl,--whole-archive $GAME/src/libswarscore.a $GAME/src/libswarsfe.a $GAME/src/libswarstest.a $GAME/src/libswarsview.a -Wl,--no-whole-archive"
     GROUP="-Wl,--start-group $GAME/lib/libswrender.a $GAME/lib/libswworld.a $GAME/lib/libbullfrog.a $GAME/lib/libbfsound.a -Wl,--end-group"
-    GL="-lGL"
+    GL="-lGL -ldl"
     RPATH="-Wl,-rpath,\$ORIGIN/lib"
     STATIC_CXX="-static-libstdc++ -static-libgcc"
 fi

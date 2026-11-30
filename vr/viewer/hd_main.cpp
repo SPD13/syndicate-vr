@@ -37,6 +37,9 @@
 #include "look_upgraded.h"
 #include "desk_window.h"
 #include "snapshot.h"
+#if defined(__linux__)
+#include <dlfcn.h>
+#endif
 
 /******************************************************************************/
 
@@ -126,6 +129,15 @@ int main(int argc, char **argv)
     }
     logf("Syndicate Wars HD %s", SWARS_VERSION);
 
+#if defined(__linux__)
+    // X11: the game's thread (its events, its hidden window) and this one
+    // (GL) share the connection to the display; Xlib must be told before
+    // anything uses it (loaded here: no X11 needed to link)
+    if (void *x11 = dlopen("libX11.so.6", RTLD_LAZY | RTLD_GLOBAL)) {
+        if (auto init_threads = (int (*)())dlsym(x11, "XInitThreads"))
+            init_threads();
+    }
+#endif
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         logf("SDL_Init failed: %s", SDL_GetError());

@@ -739,6 +739,9 @@ private:
         lbScreenSwapHook = &DesktopGameWorld::swap_hook;
         if (world_layer_)
             swcore_set_world_drawn_hook(&DesktopGameWorld::world_drawn_hook);
+        // closing the window ends the game, not the process: the viewer
+        // closes its windows and files in order
+        swcore_set_host_quits(1);
         if (full_game_ ? swcore_init(2, argv_full) != 0 : swcore_init(5, argv_mission) != 0) {
             logf("the desktop game could not be set up");
             finish();

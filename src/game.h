@@ -143,6 +143,9 @@ extern ubyte cmdln_param_bcg;
 extern struct LoginControl login_control[4];
 
 extern ubyte exit_game;
+/** The window's quit request sets exit_game instead of ending the process
+ * (swcore_set_host_quits()). */
+extern TbBool game_host_quits;
 
 extern s32 unkn01_downcount;
 extern s32 unkn01_pos_x;
