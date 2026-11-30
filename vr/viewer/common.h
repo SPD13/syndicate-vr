@@ -1,16 +1,24 @@
 // Syndicate Wars VR viewer: includes, logging.
 #pragma once
 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <unknwn.h> // openxr_platform.h needs IUnknown
 #include <GL/glew.h>
-#include <SDL2/SDL.h>
-
+// OpenXR: the headset (Windows only)
+#define VR_WITH_XR 1
 #define XR_USE_PLATFORM_WIN32
 #define XR_USE_GRAPHICS_API_OPENGL
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+#else
+// Linux, macOS: syndwars-hd only (no headset)
+#define VR_WITH_XR 0
+#include <unistd.h>
+#include "gl_unix.h"
+#endif
+#include <SDL2/SDL.h>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -19,9 +27,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -36,6 +46,31 @@
 extern "C" {
 #include "swcore.h"
 #include "swview.h"
+}
+
+/** Seconds since the program started (a steady clock). */
+static double now_seconds()
+{
+    static const auto start = std::chrono::steady_clock::now();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+/** The process's current folder (the game reads its data from there). */
+static bool change_dir(const char *dir)
+{
+#ifdef _WIN32
+    return SetCurrentDirectoryA(dir) != 0;
+#else
+    return chdir(dir) == 0;
+#endif
+}
+
+/** A path made absolute (the game changes the current folder). */
+static std::string absolute_path(const std::string &p)
+{
+    std::error_code ec;
+    std::filesystem::path a = std::filesystem::absolute(p, ec);
+    return ec ? p : a.lexically_normal().string();
 }
 
 // The log: to stderr, to the file of --log FILE (the launcher gives one per

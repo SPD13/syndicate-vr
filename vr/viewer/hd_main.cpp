@@ -40,18 +40,6 @@
 
 /******************************************************************************/
 
-static double now_seconds()
-{
-    static LARGE_INTEGER freq{}, start{};
-    LARGE_INTEGER t;
-    if (freq.QuadPart == 0) {
-        QueryPerformanceFrequency(&freq);
-        QueryPerformanceCounter(&start);
-    }
-    QueryPerformanceCounter(&t);
-    return double(t.QuadPart - start.QuadPart) / double(freq.QuadPart);
-}
-
 static void save_screenshot(const char *fname, int w, int h)
 {
     std::vector<uint8_t> px((size_t)w * h * 3);
@@ -182,9 +170,7 @@ int main(int argc, char **argv)
             assets_dir = std::string(base ? base : "./") + "../../../assets3d";
             SDL_free(base);
         }
-        char full[MAX_PATH];
-        if (GetFullPathNameA(assets_dir.c_str(), MAX_PATH, full, nullptr) > 0)
-            assets_dir = full;
+        assets_dir = absolute_path(assets_dir);
         look.set_assets(assets_dir);
         int saved = desk_read_saved_look();
         bool up = look_arg >= 0 ? look_arg == 1 : saved == 1;

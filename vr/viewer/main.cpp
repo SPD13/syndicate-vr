@@ -66,18 +66,6 @@
 
 /******************************************************************************/
 
-static double now_seconds()
-{
-    static LARGE_INTEGER freq{}, start{};
-    LARGE_INTEGER t;
-    if (freq.QuadPart == 0) {
-        QueryPerformanceFrequency(&freq);
-        QueryPerformanceCounter(&start);
-    }
-    QueryPerformanceCounter(&t);
-    return double(t.QuadPart - start.QuadPart) / double(freq.QuadPart);
-}
-
 static void save_screenshot(const char *fname, int w, int h)
 {
     std::vector<uint8_t> px(w * h * 3);

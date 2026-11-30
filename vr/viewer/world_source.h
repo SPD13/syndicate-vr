@@ -62,10 +62,10 @@ public:
         for (int attempt = 0; attempt < 20; attempt++) {
             uint32_t seq1 = hdr->seq;
             if (seq1 & 1) {
-                Sleep(0);
+                std::this_thread::yield();
                 continue;
             }
-            MemoryBarrier();
+            std::atomic_thread_fence(std::memory_order_seq_cst);
             SwvHeader h;
             memcpy(&h, (const void *)block_, sizeof(h));
             if (h.magic != SWV_MAGIC || h.version != SWV_VERSION)
@@ -110,7 +110,7 @@ public:
             copy_array(tmp_glows_, SWV_OFF_GLOWS, std::min<uint32_t>(h.n_glows, SWV_GLOWS_MAX));
             copy_array(tmp_shadows_, SWV_OFF_SHADOWS, std::min<uint32_t>(h.n_shadows, SWV_SHADOWS_MAX));
             memcpy(&tmp_hud_, block_ + SWV_OFF_HUD, sizeof(SwvHud));
-            MemoryBarrier();
+            std::atomic_thread_fence(std::memory_order_seq_cst);
             if (hdr->seq != seq1)
                 continue;
             snap.hdr = h;
@@ -188,7 +188,7 @@ public:
     bool start(const char *data_dir, unsigned campaign, unsigned mission, double turn_seconds, double now,
                const std::function<void()> &on_ready = nullptr)
     {
-        if (data_dir && !SetCurrentDirectoryA(data_dir)) {
+        if (data_dir && !change_dir(data_dir)) {
             logf("cannot use game data folder %s", data_dir);
             return false;
         }
@@ -491,7 +491,7 @@ public:
     bool start(const char *data_dir, unsigned campaign, unsigned mission, double, double,
                const std::function<void()> &on_ready = nullptr)
     {
-        if (data_dir && !SetCurrentDirectoryA(data_dir)) {
+        if (data_dir && !change_dir(data_dir)) {
             logf("cannot use game data folder %s", data_dir);
             return false;
         }
@@ -825,9 +825,9 @@ private:
         volatile SwvHeader *h = reinterpret_cast<volatile SwvHeader *>(block_.data());
         uint32_t seq = h->seq;
         h->seq = seq + 1;
-        MemoryBarrier();
+        std::atomic_thread_fence(std::memory_order_seq_cst);
         swview_update(block_.data());
-        MemoryBarrier();
+        std::atomic_thread_fence(std::memory_order_seq_cst);
         h->seq = seq + 2;
         Extra ex;
         bool in_mission = h->in_mission != 0;
