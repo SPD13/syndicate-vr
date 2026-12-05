@@ -21,6 +21,13 @@ The launcher (`docs/launcher.md`) installs and updates from the latest
    offers the update.
 4. Publish it. From then on, launchers offer it.
 
+Launchers replace themselves with each release's after the game. When a
+release needs the new launcher to install it (the manifest's format, the
+install folder's layout or the way files are installed changed), put
+that release's version in `tools/release/min_launcher.txt` before
+tagging: older launchers then replace themselves first, and install the
+game with the new launcher. Empty means any launcher.
+
 To build without releasing, go to **Actions > Release > Run workflow**
 with a version: the files become the run's artifacts.
 

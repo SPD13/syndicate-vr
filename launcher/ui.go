@@ -29,6 +29,8 @@ type UI struct {
 	scroll  *container.Scroll
 	running *Run
 
+	continued bool // the update after a launcher-first self-update is under way
+
 	// Play
 	vrTile, flatTile *tile
 	playStatus       *widget.Label
@@ -419,6 +421,10 @@ func (u *UI) installAll(ctx context.Context, src *Source, lang string, music, hd
 			rel, man, err = LatestRelease(ctx)
 			if err != nil {
 				return nil, fmt.Errorf("cannot get the game from GitHub: %w", err)
+			}
+			if man.LauncherTooOld() {
+				// the new launcher restarts on the install page
+				return nil, UpdateLauncherFirst(ctx, l, rel, man, p)
 			}
 			if err := InstallGameVersion(ctx, l, rel, man, p); err != nil {
 				return nil, err
@@ -925,6 +931,13 @@ func (u *UI) checkUpdates(asked bool) {
 			cur := u.layout.CurrentVersion()
 			newer := CompareVersions(man.Version, cur) > 0 ||
 				(Version != "dev" && CompareVersions(man.Version, Version) > 0)
+			if ContinueUpdate && !u.continued && newer {
+				// the update the player accepted, after replacing the
+				// launcher: once, without asking again
+				u.continued = true
+				u.update(rel, man)
+				return
+			}
 			daily := time.Since(time.Unix(u.cfg.LastUpdateCheck, 0)) >= 24*time.Hour
 			if !newer || !asked && (!daily || man.Version == u.cfg.SkippedVersion) {
 				return
@@ -968,7 +981,11 @@ func (u *UI) update(rel *Release, man *Manifest) {
 		ctx := context.Background()
 		l := u.layout
 		var err error
-		if CompareVersions(man.Version, l.CurrentVersion()) > 0 || l.CurrentVersion() == "local" {
+		if man.LauncherTooOld() {
+			// the new launcher restarts and carries on (--continue-update)
+			err = UpdateLauncherFirst(ctx, l, rel, man, u.job)
+		}
+		if err == nil && (CompareVersions(man.Version, l.CurrentVersion()) > 0 || l.CurrentVersion() == "local") {
 			err = InstallGameVersion(ctx, l, rel, man, u.job)
 		}
 		if err == nil && man.HD != nil && l.HDVersion() != "" && l.HDVersion() != man.HD.Version {

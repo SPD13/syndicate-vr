@@ -431,3 +431,56 @@ func TestInstallHDLocked(t *testing.T) {
 		t.Fatalf("installed %q, version %q", got, l.HDVersion())
 	}
 }
+
+// min_launcher: a release that needs a newer launcher isn't installed by
+// an older one, which replaces itself first.
+func TestMinLauncher(t *testing.T) {
+	old := Version
+	defer func() { Version = old }()
+	cases := []struct {
+		version, min string
+		tooOld       bool
+	}{
+		{"0.3.0", "", false},
+		{"0.3.0", "0.3.0", false},
+		{"0.3.1", "0.3.0", false},
+		{"0.3.0", "0.4.0", true},
+		{"0.4.0-rc1", "0.4.0", true},
+		{"dev", "9.9.9", false},
+	}
+	for _, c := range cases {
+		Version = c.version
+		m := &Manifest{Version: "0.4.0", MinLauncher: c.min}
+		if got := m.LauncherTooOld(); got != c.tooOld {
+			t.Errorf("launcher %s, min %q: too old %v", c.version, c.min, got)
+		}
+	}
+	Version = "0.3.0"
+	l := Layout{Root: t.TempDir()}
+	man := &Manifest{Version: "0.4.0", MinLauncher: "0.4.0"}
+	err := InstallGameVersion(context.Background(), l, &Release{}, man, func(string, float64) {})
+	if _, ok := err.(LauncherTooOldError); !ok {
+		t.Fatalf("game install: %v", err)
+	}
+	if err := InstallHD(context.Background(), l, &Release{}, man, func(string, float64) {}); err == nil {
+		t.Fatal("HD install by a launcher too old")
+	}
+	// no launcher for this platform in the release: says so, no self-update
+	if err := UpdateLauncherFirst(context.Background(), l, &Release{}, man, func(string, float64) {}); err == nil {
+		t.Fatal("no error without a launcher to update to")
+	}
+	// after a self-update, never a second one for the same release
+	ContinueUpdate = true
+	defer func() { ContinueUpdate = false }()
+	man.Launcher = map[string]FileRef{Platform(): {File: "launcher.zip"}}
+	if _, ok := UpdateLauncherFirst(context.Background(), l, &Release{}, man, func(string, float64) {}).(LauncherTooOldError); !ok {
+		t.Fatal("a continued update replaced the launcher again")
+	}
+}
+
+func TestRestartArgs(t *testing.T) {
+	got := strings.Join(restartArgs([]string{"--root", "x", "--continue-update", "--update"}, []string{"--continue-update"}), " ")
+	if got != "--root x --update --continue-update" {
+		t.Fatalf("%q", got)
+	}
+}

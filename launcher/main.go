@@ -31,6 +31,8 @@ func main() {
 	play := flag.String("play", "", "play (flat or vr) without the window, and wait for the game's end")
 	update := flag.Bool("update", false, "install the latest release (game, HD models, launcher) without the window")
 	gameArgs := flag.String("game-args", "", "with --play: options for the game (e.g. --mission 0,1)")
+	flag.BoolVar(&ContinueUpdate, "continue-update", false,
+		"set by the launcher's self-update: carry on with the release that needed a newer launcher")
 	flag.Parse()
 
 	CleanupOldLauncher()
@@ -92,6 +94,9 @@ func headless(cfg Config, from, lang string, music bool, localBuild, play string
 		fmt.Println("original game:", src)
 		if l.CurrentVersion() == "" {
 			rel, man, err := LatestRelease(ctx)
+			if err == nil && man.LauncherTooOld() {
+				err = UpdateLauncherFirst(ctx, l, rel, man, report) // restarts on success
+			}
 			if err == nil {
 				err = InstallGameVersion(ctx, l, rel, man, report)
 			}
@@ -121,6 +126,13 @@ func headless(cfg Config, from, lang string, music bool, localBuild, play string
 			return 1
 		}
 		fmt.Println("latest release:", man.Version)
+		if man.LauncherTooOld() {
+			// restarts the new launcher with the same options: it carries on
+			if err := UpdateLauncherFirst(ctx, l, rel, man, report); err != nil {
+				fmt.Fprintln(os.Stderr, "error:", err)
+				return 1
+			}
+		}
 		if CompareVersions(man.Version, l.CurrentVersion()) > 0 || l.CurrentVersion() == "local" {
 			if err := InstallGameVersion(ctx, l, rel, man, report); err != nil {
 				fmt.Fprintln(os.Stderr, "error:", err)

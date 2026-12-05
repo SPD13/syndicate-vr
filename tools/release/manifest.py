@@ -3,6 +3,9 @@
 
     tools/release/manifest.py --version 0.1.0 [--min-launcher 0.1.0]
 
+min_launcher, if not given, is tools/release/min_launcher.txt (empty: none):
+an older launcher replaces itself before it installs this release.
+
 The launcher (launcher/update.go) reads it from the release:
   {"version": "0.1.0", "min_launcher": "0.1.0",
    "game":     {"windows-x64": {"file": ..., "sha256": ..., "size": ...}, ...},
@@ -42,9 +45,12 @@ def ref(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--version', required=True)
-    ap.add_argument('--min-launcher', default='')
+    ap.add_argument('--min-launcher', default=None)
     ap.add_argument('--dist', default=os.path.join(REPO, 'build', 'dist'))
     a = ap.parse_args()
+    if a.min_launcher is None:
+        with open(os.path.join(REPO, 'tools', 'release', 'min_launcher.txt')) as f:
+            a.min_launcher = f.read().strip()
     m = {'version': a.version, 'min_launcher': a.min_launcher, 'game': {}, 'launcher': {}}
     for p in PLATFORMS:
         g = os.path.join(a.dist, f'syndicate-vr-{a.version}-{p}.zip')

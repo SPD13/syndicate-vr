@@ -136,6 +136,13 @@ with its notes:
 - the HD models are updated if they changed;
 - then the launcher replaces itself and restarts.
 
+A release can need a newer launcher than the player's (`min_launcher` in
+its manifest, see `docs/releasing.md`). Then the launcher replaces itself
+first and restarts with `--continue-update`, and the new one installs the
+rest without asking again. A first install from an old launcher does the
+same, and the new launcher shows the install page again. If the release
+has no launcher for the system, the launcher says to download the new one.
+
 ## Without the window
 
 For scripts and tests:
@@ -151,3 +158,4 @@ syndicate-vr-launcher --play flat --game-args "--mission 0,1"
 | `--root DIR` | Another install folder, with its settings kept in it |
 | `--local-build DIR` | Installs a build folder (e.g. `build/vr-viewer` with `conf/` and `language/`, or `build/package/...`) as version `local` |
 | `--update-url URL` | Uses another server in place of GitHub's API (`tools/release/fake_github.py`, for tests) |
+| `--continue-update` | Set by the launcher itself when it restarts after replacing itself for a release that needs it: it carries on with that release, and doesn't replace itself again |

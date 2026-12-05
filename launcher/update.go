@@ -85,6 +85,45 @@ func Platform() string {
 	}
 }
 
+// LauncherTooOld: the release needs a newer launcher than this one (its
+// manifest's min_launcher, e.g. after a change of the manifest or of the
+// install folder). A "dev" launcher is never too old.
+func (m *Manifest) LauncherTooOld() bool {
+	return m.MinLauncher != "" && Version != "dev" && CompareVersions(Version, m.MinLauncher) < 0
+}
+
+// LauncherTooOldError: what the launcher says when it can't install a
+// release that needs a newer launcher.
+type LauncherTooOldError struct{ Release, Need string }
+
+func (e LauncherTooOldError) Error() string {
+	return fmt.Sprintf("version %s needs launcher %s or newer (this one is %s): download the new launcher "+
+		"from https://github.com/SPD13/syndicate-vr/releases", e.Release, e.Need, Version)
+}
+
+func (m *Manifest) tooOld() error {
+	if m.LauncherTooOld() {
+		return LauncherTooOldError{m.Version, m.MinLauncher}
+	}
+	return nil
+}
+
+// ContinueUpdate is set by --continue-update: SelfUpdate just put this
+// launcher in place for a release that needed it, and it carries on with
+// that release. It doesn't replace itself again for the same reason.
+var ContinueUpdate bool
+
+// UpdateLauncherFirst replaces the launcher with the release's when the
+// release needs a newer one (LauncherTooOld), then restarts it with
+// --continue-update; the new launcher installs the rest.
+func UpdateLauncherFirst(ctx context.Context, l Layout, rel *Release, m *Manifest, progress Progress) error {
+	if _, ok := m.Launcher[Platform()]; !ok || ContinueUpdate {
+		return m.tooOld()
+	}
+	logf("version %s needs launcher %s: replacing launcher %s first", m.Version, m.MinLauncher, Version)
+	return SelfUpdate(ctx, l, rel, m, progress, "--continue-update")
+}
+
 // CompareVersions compares "v1.2.3", "1.2.3-rc1"...: numbers part by part;
 // a pre-release comes before its release.
 func CompareVersions(a, b string) int {
@@ -165,6 +204,9 @@ func LatestRelease(ctx context.Context) (*Release, *Manifest, error) {
 // versions/<v>/ and makes it the current one; the previous version stays
 // (to go back), older ones are removed.
 func InstallGameVersion(ctx context.Context, l Layout, rel *Release, m *Manifest, progress Progress) error {
+	if err := m.tooOld(); err != nil {
+		return err
+	}
 	ref, ok := m.Game[Platform()]
 	if !ok {
 		return fmt.Errorf("version %s has no build for %s", m.Version, Platform())
@@ -237,6 +279,9 @@ func pruneVersions(l Layout, keep ...string) {
 
 // InstallHD downloads the HD pack (the upgraded look's models) into hd/.
 func InstallHD(ctx context.Context, l Layout, rel *Release, m *Manifest, progress Progress) error {
+	if err := m.tooOld(); err != nil {
+		return err
+	}
 	if m.HD == nil {
 		return errors.New("this release has no HD pack")
 	}
@@ -343,10 +388,11 @@ func unzipAll(zipPath, dst string) error {
 	return nil
 }
 
-// SelfUpdate replaces the launcher with the release's, then restarts it.
-// The running program is renamed aside (Windows can't overwrite it) and
-// removed at the next start (CleanupOldLauncher).
-func SelfUpdate(ctx context.Context, l Layout, rel *Release, m *Manifest, progress Progress) error {
+// SelfUpdate replaces the launcher with the release's, then restarts it
+// with the same options and extra ones. The running program is renamed
+// aside (Windows can't overwrite it) and removed at the next start
+// (CleanupOldLauncher).
+func SelfUpdate(ctx context.Context, l Layout, rel *Release, m *Manifest, progress Progress, extra ...string) error {
 	ref, ok := m.Launcher[Platform()]
 	if !ok {
 		return fmt.Errorf("no launcher for %s in %s", Platform(), m.Version)
@@ -399,12 +445,24 @@ func SelfUpdate(ctx context.Context, l Layout, rel *Release, m *Manifest, progre
 		return err
 	}
 	progress("Restarting the launcher", 1)
-	cmd := exec.Command(exe, os.Args[1:]...)
+	cmd := exec.Command(exe, restartArgs(os.Args[1:], extra)...)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	os.Exit(0)
 	return nil
+}
+
+// restartArgs are the options of the restarted launcher: the same, then
+// extra; --continue-update only once.
+func restartArgs(args, extra []string) []string {
+	var out []string
+	for _, a := range args {
+		if a != "--continue-update" && a != "-continue-update" {
+			out = append(out, a)
+		}
+	}
+	return append(out, extra...)
 }
 
 // appOf is the .app holding a macOS program, else "".
