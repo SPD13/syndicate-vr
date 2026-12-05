@@ -138,7 +138,9 @@ int main(int argc, char **argv)
             init_threads();
     }
 #endif
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS // SDL 2.24+, older Linux SDLs lack it
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         logf("SDL_Init failed: %s", SDL_GetError());
         return 1;

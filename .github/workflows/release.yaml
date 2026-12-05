@@ -123,6 +123,8 @@ jobs:
           brew install autoconf automake libtool pkg-config sdl2 openal-soft libvorbis libpng \
             wildmidi glm dylibbundler
           python3 -m pip install --break-system-packages polib
+          # configure tries "python" first, another interpreter here
+          echo "PYTHON=$(command -v python3)" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_PATH=$(brew --prefix openal-soft)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
           echo "GLM_INCLUDE=$(brew --prefix glm)/include" >> "$GITHUB_ENV"
       - name: Version
