@@ -109,7 +109,7 @@ jobs:
     # the game has not been built on macOS before: a failure here does not
     # stop the other platforms' release
     continue-on-error: true
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
