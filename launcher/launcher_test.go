@@ -399,13 +399,13 @@ func TestInstallHDLocked(t *testing.T) {
 	}
 	plain := filepath.Join(t.TempDir(), "hd.zip")
 	makeZip(t, plain, map[string]string{"models/agent/agent.glb": "model", "effects/effects.json": "{}"})
-	sealed := filepath.Join(t.TempDir(), "syndicate-vr-hd-2.zip")
+	sealed := filepath.Join(t.TempDir(), "syndicate-vr-hd-models.zip")
 	if err := hdlock.Seal(plain, sealed, map[string][]string{"GOG": {original}}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(sealed)
-	rel := &Release{Assets: []Asset{{Name: "syndicate-vr-hd-2.zip"}}}
-	man := &Manifest{HD: &HDRef{Version: "2", FileRef: FileRef{File: "syndicate-vr-hd-2.zip", SHA256: fileHash(sealed, "sha256")}}}
+	rel := &Release{Assets: []Asset{{Name: "syndicate-vr-hd-models.zip"}}}
+	man := &Manifest{HD: &HDRef{Version: "2", FileRef: FileRef{File: "syndicate-vr-hd-models.zip", SHA256: fileHash(sealed, "sha256")}}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(b) }))
 	defer srv.Close()
 	rel.Assets[0].URL = srv.URL + "/hd.zip"

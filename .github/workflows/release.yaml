@@ -159,7 +159,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download hd-assets --repo "$GITHUB_REPOSITORY" --pattern 'syndicate-vr-hd-*.zip' \
+          gh release download hd-assets --repo "$GITHUB_REPOSITORY" --pattern 'syndicate-vr-hd-models.zip' \
             --dir build/dist || echo "no HD pack in the release hd-assets"
       - name: Manifest
         run: python3 tools/release/manifest.py --version "${VERSION#v}"

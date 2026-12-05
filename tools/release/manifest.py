@@ -10,7 +10,8 @@ The launcher (launcher/update.go) reads it from the release:
    "hd":       {"version": "1", "file": ..., "sha256": ..., "size": ...}}
 The game and launcher files are those of --version
 (syndicate-vr-<v>-<platform>.zip, syndicate-vr-launcher-<v>-<platform>.zip);
-the HD pack is the newest syndicate-vr-hd-<hdversion>.zip there.
+the HD pack is syndicate-vr-hd-models.zip there, its version read from its
+hd-readme.txt ("(HD pack <version>)", written by pack_hd_assets.py).
 """
 import argparse
 import glob
@@ -18,9 +19,11 @@ import hashlib
 import json
 import os
 import re
+import zipfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PLATFORMS = ['windows-x64', 'linux-x64', 'linux-arm64', 'macos']
+HD_PACK = 'syndicate-vr-hd-models.zip'
 
 
 def ref(path):
@@ -50,14 +53,14 @@ def main():
         l = os.path.join(a.dist, f'syndicate-vr-launcher-{a.version}-{p}.zip')
         if os.path.exists(l):
             m['launcher'][p] = ref(l)
-    hd = []
-    for z in glob.glob(os.path.join(a.dist, 'syndicate-vr-hd-*.zip')):
-        v = re.match(r'syndicate-vr-hd-(.+)\.zip$', os.path.basename(z)).group(1)
-        hd.append((v, z))
-    if hd:
-        hd.sort(key=lambda x: [int(n) if n.isdigit() else n for n in re.split(r'[.-]', x[0])])
-        v, z = hd[-1]
-        m['hd'] = {'version': v, **ref(z)}
+    z = os.path.join(a.dist, HD_PACK)
+    if os.path.exists(z):
+        with zipfile.ZipFile(z) as zf:
+            readme = zf.read('hd-readme.txt').decode('utf-8')
+        v = re.search(r'\(HD pack ([^)]+)\)', readme)
+        if not v:
+            raise SystemExit(f'{z}: no "(HD pack <version>)" in hd-readme.txt')
+        m['hd'] = {'version': v.group(1), **ref(z)}
     if not m['game']:
         raise SystemExit(f'no game files of {a.version} in {a.dist}')
     out = os.path.join(a.dist, 'manifest.json')

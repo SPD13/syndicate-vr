@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packs the HD models (the upgraded look) for players: build/dist/syndicate-vr-hd-<v>.zip
+"""Packs the HD models (the upgraded look) for players: build/dist/syndicate-vr-hd-models.zip
 
     tools/release/pack_hd_assets.py --assets ../assets3d --version 1 \
         --original "GOG=D:/GOG/Syndicate Wars/SWARS" [--max-size 1024]
@@ -133,7 +133,7 @@ def main():
     if not files:
         sys.exit('no models in ' + a.assets)
     os.makedirs(a.out, exist_ok=True)
-    zpath = os.path.join(a.out, f'syndicate-vr-hd-{a.version}.zip')
+    zpath = os.path.join(a.out, 'syndicate-vr-hd-models.zip')
     before = after = 0
     with zipfile.ZipFile(zpath + '.part', 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z, \
             ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 2)) as ex:
@@ -146,6 +146,8 @@ def main():
                        zipfile.ZIP_STORED if rel.endswith('.glb') else zipfile.ZIP_DEFLATED)
             if n % 20 == 0 or n == len(jobs):
                 print(f'{n}/{len(jobs)} files, {before / 1e6:.0f} MB -> {after / 1e6:.0f} MB', flush=True)
+        # the pack's version is in this line (tools/release/manifest.py reads it);
+        # it stays readable in a locked pack
         z.writestr('hd-readme.txt', 'Syndicate Wars VR: the upgraded look\'s models (HD pack '
                    f'{a.version}), installed by the launcher.\n')
     os.replace(zpath + '.part', zpath)

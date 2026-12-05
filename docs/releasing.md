@@ -7,7 +7,7 @@ The launcher (`docs/launcher.md`) installs and updates from the latest
 |---|---|
 | `syndicate-vr-<v>-<platform>.zip` | The game's programs, `conf/`, `language/`, `fonts/` and `swars-music`, per platform (`windows-x64`, `linux-x64`, `linux-arm64`, `macos`) |
 | `syndicate-vr-launcher-<v>-<platform>.zip` | The launcher |
-| `syndicate-vr-hd-<n>.zip` | The HD models, copied from the release `hd-assets` |
+| `syndicate-vr-hd-models.zip` | The HD models, copied from the release `hd-assets` |
 | `manifest.json` | Each file's sha256 and size, the HD pack's version, and `min_launcher` (`tools/release/manifest.py`) |
 
 ## Making one
@@ -34,13 +34,14 @@ game release copies it from there.
 python tools/release/pack_hd_assets.py --assets ../assets3d --version 2 \
     --original "GOG=D:/GOG/Syndicate Wars/SWARS" --original "CD=E:/GAME"
 gh release create hd-assets --prerelease --title "HD models" --notes "Copied into each release." \
-    build/dist/syndicate-vr-hd-2.zip            # the first time
-gh release upload hd-assets build/dist/syndicate-vr-hd-2.zip --clobber   # later ones
+    build/dist/syndicate-vr-hd-models.zip            # the first time
+gh release upload hd-assets build/dist/syndicate-vr-hd-models.zip --clobber   # later ones
 ```
 
-Remove the older `syndicate-vr-hd-*.zip` from `hd-assets`, since the
-release workflow takes the highest version. Launchers that have the HD
-models update them when the version changes.
+There is one pack, always named `syndicate-vr-hd-models.zip`; `--version`
+goes into its `hd-readme.txt` ("HD pack 2"), and `manifest.py` reads it
+from there. Give each new pack a higher version: launchers that have the
+HD models update them when the version changes.
 
 The pack is the models the viewer loads (`models/`, `effects/effects.json`)
 as committed in the assets repository. Their pictures are made at most
@@ -68,7 +69,7 @@ only players who have the game can unpack it:
   folders with the same files share one. If a player's version isn't
   recognised (the launcher says so), add a lock made from that version's
   folder and publish the pack again.
-- **Checking a pack.** `go run ./cmd/hdlock check -in build/dist/syndicate-vr-hd-2.zip -original DIR`,
+- **Checking a pack.** `go run ./cmd/hdlock check -in build/dist/syndicate-vr-hd-models.zip -original DIR`,
   run from `launcher/`.
 
 This proves the player has the files. It can't stop someone who has them
