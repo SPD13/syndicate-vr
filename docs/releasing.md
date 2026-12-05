@@ -31,7 +31,8 @@ is made locally and kept in a release of its own named `hd-assets`. Each
 game release copies it from there.
 
 ```
-python tools/release/pack_hd_assets.py --assets ../assets3d --version 2 \n    --original "GOG=D:/GOG/Syndicate Wars/SWARS" --original "CD=E:/GAME"
+python tools/release/pack_hd_assets.py --assets ../assets3d --version 2 \
+    --original "GOG=D:/GOG/Syndicate Wars/SWARS" --original "CD=E:/GAME"
 gh release create hd-assets --prerelease --title "HD models" --notes "Copied into each release." \
     build/dist/syndicate-vr-hd-2.zip            # the first time
 gh release upload hd-assets build/dist/syndicate-vr-hd-2.zip --clobber   # later ones
