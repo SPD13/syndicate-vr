@@ -1,4 +1,4 @@
-// Syndicate Wars VR launcher: where things are installed, and the settings.
+// Syndicate Wars launcher: where things are installed, and the settings.
 package main
 
 import (
@@ -117,7 +117,7 @@ func configPath() string {
 }
 
 func LoadConfig() Config {
-	c := Config{Root: DefaultRoot(), Language: "eng", Look: "classic"}
+	c := Config{Root: DefaultRoot(), Language: "eng", Look: "upgraded"}
 	b, err := os.ReadFile(configPath())
 	if err == nil {
 		_ = json.Unmarshal(b, &c)

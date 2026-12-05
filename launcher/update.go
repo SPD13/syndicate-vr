@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/SPD13/syndicate-vr/launcher/hdlock"
 )
 
 // Repo is where the releases are published.
@@ -29,6 +31,7 @@ type Release struct {
 	HTMLURL    string  `json:"html_url"`
 	Prerelease bool    `json:"prerelease"`
 	Draft      bool    `json:"draft"`
+	Published  string  `json:"published_at"`
 	Assets     []Asset `json:"assets"`
 }
 
@@ -249,12 +252,15 @@ func InstallHD(ctx context.Context, l Layout, rel *Release, m *Manifest, progres
 			return err
 		}
 	}
-	progress("Unpacking the HD models", -1)
+	progress("Unpacking the HD models", 0)
 	tmp := l.HD() + ".tmp"
 	_ = os.RemoveAll(tmp)
-	if err := unzipAll(zipPath, tmp); err != nil {
+	// a locked pack opens with the original game's files (package hdlock)
+	if err := hdlock.Extract(zipPath, tmp, OriginalDirs(l), func(f float64) {
+		progress("Unpacking the HD models", f)
+	}); err != nil {
 		_ = os.RemoveAll(tmp)
-		return err
+		return hdError(err)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "hd-version.txt"), []byte(m.HD.Version+"\n"), 0o644); err != nil {
 		return err
@@ -266,6 +272,33 @@ func InstallHD(ctx context.Context, l Layout, rel *Release, m *Manifest, progres
 	_ = os.Remove(zipPath)
 	progress("HD models installed", 1)
 	return nil
+}
+
+// OriginalDirs are where the original game's files are: the installed
+// game data, then the original install it came from.
+func OriginalDirs(l Layout) []string {
+	dirs := []string{l.GameData()}
+	if c := LoadConfig(); c.Source != "" {
+		if s, err := ProbeSource(c.Source); err == nil {
+			dirs = append(dirs, s.Dir)
+		}
+	}
+	return dirs
+}
+
+// hdError explains a pack that the original files don't open.
+func hdError(err error) error {
+	var miss *hdlock.MissingError
+	switch {
+	case errors.As(err, &miss):
+		return fmt.Errorf("the HD models open only with the original Syndicate Wars files, and %s is missing. "+
+			"Reinstall the game files from your GOG or CD copy (Game > Reinstall game files), then try again", miss.File)
+	case errors.Is(err, hdlock.ErrNotRecognised):
+		return fmt.Errorf("the HD models open only with the original Syndicate Wars files, and yours were not " +
+			"recognised (a version not known yet?). Reinstall the game files from your GOG or CD copy " +
+			"(Game > Reinstall game files); if it still fails, please report it on GitHub with your game's version")
+	}
+	return err
 }
 
 // unzipAll unpacks a zip whole (keeping the programs' run permission).
@@ -348,6 +381,9 @@ func SelfUpdate(ctx context.Context, l Layout, rel *Release, m *Manifest, progre
 		if app := appOf(exe); app != "" {
 			target = app
 			newPath = filepath.Join(tmp, filepath.Base(app))
+			if _, err := os.Stat(newPath); err != nil {
+				newPath = findApp(tmp) // renamed in the new version
+			}
 		}
 	}
 	if _, err := os.Stat(newPath); err != nil {

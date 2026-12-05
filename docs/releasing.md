@@ -31,7 +31,7 @@ is made locally and kept in a release of its own named `hd-assets`. Each
 game release copies it from there.
 
 ```
-python tools/release/pack_hd_assets.py --assets ../assets3d --version 2
+python tools/release/pack_hd_assets.py --assets ../assets3d --version 2 \n    --original "GOG=D:/GOG/Syndicate Wars/SWARS" --original "CD=E:/GAME"
 gh release create hd-assets --prerelease --title "HD models" --notes "Copied into each release." \
     build/dist/syndicate-vr-hd-2.zip            # the first time
 gh release upload hd-assets build/dist/syndicate-vr-hd-2.zip --clobber   # later ones
@@ -45,6 +45,33 @@ The pack is the models the viewer loads (`models/`, `effects/effects.json`)
 as committed in the assets repository. Their pictures are made at most
 1024 px and saved as JPEG, or PNG where they have see-through pixels:
 1.4 GB becomes about 190 MB. `--max-size 2048` keeps more detail.
+
+### The lock
+
+The pack is locked to the original game's files (`launcher/hdlock`), so
+only players who have the game can unpack it:
+
+- **Encryption.** Its files are encrypted with AES-256-GCM, using a random
+  key made at packing time and kept nowhere.
+- **The lock.** `hd-lock.json` in the pack holds that key, encrypted with
+  a key derived from four original files: `data/mspr-0.dat`,
+  `data/mlpr-0.dat`, `qdata/s-proj.dat` and `qdata/z-proj.dat`. They are
+  the same in the GOG version and on the CD, hold no text, and the fan
+  expansion doesn't replace them. The derivation is HKDF-SHA256 over a
+  salted SHA-256 of their contents, so the published checksums of the
+  game's files (GOG's `hashdb`, redump) don't give it.
+- **Unlocking.** The launcher reads the same files from the installed game
+  data (or the original install) and unlocks the pack as it installs it.
+  The game then loads plain files.
+- **Versions.** Each `--original` adds a lock for a version of the game;
+  folders with the same files share one. If a player's version isn't
+  recognised (the launcher says so), add a lock made from that version's
+  folder and publish the pack again.
+- **Checking a pack.** `go run ./cmd/hdlock check -in build/dist/syndicate-vr-hd-2.zip -original DIR`,
+  run from `launcher/`.
+
+This proves the player has the files. It can't stop someone who has them
+from sharing the key or the unpacked models.
 
 ## Testing locally
 

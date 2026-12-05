@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/SPD13/syndicate-vr/launcher/hdlock"
 )
 
 func touch(t *testing.T, p string, content string) {
@@ -190,8 +193,12 @@ func fakeSnapshot(t *testing.T, dir, name string) Snapshot {
 "in_mission":true,"map":30,"game_turn":163,"objective":"ELIMINATE THE UNGUIDED","gpu":"GPU | x","os":"Windows"}`)
 	touch(t, filepath.Join(d, "desktop.png"), "png")
 	touch(t, filepath.Join(d, "viewer.log"), strings.Repeat("log line\n", 100))
-	for _, s := range ListSnapshots(dir) {
-		if s.Name == name {
+	list := dir
+	if strings.HasSuffix(dir, "-vr") || strings.HasSuffix(dir, "-flat") {
+		list = filepath.Dir(dir) // a game session's folder: listed from above
+	}
+	for _, s := range ListSnapshots(list) {
+		if s.Dir == d {
 			return s
 		}
 	}
@@ -235,6 +242,53 @@ func TestSnapshots(t *testing.T) {
 	}
 	if len(ListSnapshots(dir)) != 1 {
 		t.Fatal("not deleted")
+	}
+}
+
+// A bug report: the snapshot of a game session, with system.txt and the
+// launcher's log; deleting the session's last snapshot removes its folder.
+func TestReportZip(t *testing.T) {
+	root := t.TempDir()
+	l := Layout{Root: root}
+	SetLogRoot(root)
+	defer SetLogRoot("")
+	logf("a line of the launcher's log")
+	sess := filepath.Join(l.Snapshots(), "2026-12-04_10-00-00-flat")
+	s := fakeSnapshot(t, sess, "2026-12-04_10-01-00")
+	if s.Session != "2026-12-04_10-00-00-flat" {
+		t.Fatalf("session %q", s.Session)
+	}
+	z := filepath.Join(t.TempDir(), s.ZipName())
+	size, err := ReportZip(s, z, SystemReport(l, Config{Language: "eng", Look: "classic"}))
+	if err != nil || size == 0 {
+		t.Fatal(size, err)
+	}
+	zr, err := zip.OpenReader(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		got[f.Name] = string(b)
+	}
+	zr.Close()
+	if !strings.Contains(got["system.txt"], "launcher: "+Version) ||
+		!strings.Contains(got["launcher.log"], "a line of the launcher's log") ||
+		got[s.Name+"/state.json"] == "" {
+		t.Fatalf("zip: %v", got)
+	}
+	if err := DeleteSnapshot(s); err != nil {
+		t.Fatal(err)
+	}
+	if isDir(sess) {
+		t.Fatal("the empty session folder is left")
+	}
+	fakeSnapshot(t, l.Snapshots(), "2026-12-04_11-00-00")
+	if err := DeleteAllSnapshots(l.Snapshots()); err != nil || len(ListSnapshots(l.Snapshots())) != 0 {
+		t.Fatal("not all deleted", err)
 	}
 }
 
@@ -331,5 +385,49 @@ func TestRedactHome(t *testing.T) {
 	got := redactHome("log " + filepath.Join(home, "x") + " and " + filepath.ToSlash(home) + "/y")
 	if strings.Contains(got, home) || strings.Contains(got, filepath.ToSlash(home)) {
 		t.Fatalf("%q", got)
+	}
+}
+
+// The HD pack, locked to the original files: it installs from a release
+// when the game data has them, and says what's wrong when it doesn't.
+func TestInstallHDLocked(t *testing.T) {
+	ConfigOverride = filepath.Join(t.TempDir(), "launcher.json") // no source: the game data only
+	defer func() { ConfigOverride = "" }()
+	original := t.TempDir()
+	for _, f := range hdlock.KeyFiles {
+		touch(t, filepath.Join(original, filepath.FromSlash(f)), "original "+f)
+	}
+	plain := filepath.Join(t.TempDir(), "hd.zip")
+	makeZip(t, plain, map[string]string{"models/agent/agent.glb": "model", "effects/effects.json": "{}"})
+	sealed := filepath.Join(t.TempDir(), "syndicate-vr-hd-2.zip")
+	if err := hdlock.Seal(plain, sealed, map[string][]string{"GOG": {original}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(sealed)
+	rel := &Release{Assets: []Asset{{Name: "syndicate-vr-hd-2.zip"}}}
+	man := &Manifest{HD: &HDRef{Version: "2", FileRef: FileRef{File: "syndicate-vr-hd-2.zip", SHA256: fileHash(sealed, "sha256")}}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(b) }))
+	defer srv.Close()
+	rel.Assets[0].URL = srv.URL + "/hd.zip"
+
+	// game data without the original files: refused, nothing installed
+	l := Layout{Root: t.TempDir()}
+	touch(t, filepath.Join(l.GameData(), "config.ini"), "x")
+	err := InstallHD(context.Background(), l, rel, man, func(string, float64) {})
+	if err == nil || !strings.Contains(err.Error(), "open only with the original Syndicate Wars files") {
+		t.Fatalf("without the files: %v", err)
+	}
+	if l.HDVersion() != "" {
+		t.Fatal("installed anyway")
+	}
+	// with them (as the launcher copies them: lower case)
+	for _, f := range hdlock.KeyFiles {
+		touch(t, filepath.Join(l.GameData(), filepath.FromSlash(f)), "original "+f)
+	}
+	if err := InstallHD(context.Background(), l, rel, man, func(string, float64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(l.HD(), "models", "agent", "agent.glb")); string(got) != "model" || l.HDVersion() != "2" {
+		t.Fatalf("installed %q, version %q", got, l.HDVersion())
 	}
 }

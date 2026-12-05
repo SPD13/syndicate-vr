@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -41,9 +42,15 @@ func TestUIScreens(t *testing.T) {
 	_ = png.Encode(pf, img)
 	pf.Close()
 
+	// a game session with two snapshots (one a crash)
+	sess := filepath.Join(l.Snapshots(), "2026-11-29_13-00-00-vr")
+	fakeSnapshot(t, sess, "2026-11-29_13-05-00")
+	touch(t, filepath.Join(sess, "2026-11-29_13-10-00", "state.json"),
+		`{"format":1,"program":"syndwars-vr","trigger":"crash","exit_code":3}`)
+
 	cfg := Config{Root: root, Language: "eng", Look: "classic", LastUpdateCheck: 1 << 40}
 	u := NewUI(a, cfg)
-	u.win.Resize(fyne.NewSize(860, 620))
+	u.win.Resize(fyne.NewSize(900, 1900))
 	shots := os.Getenv("SWARS_UI_SHOTS")
 	save := func(name string) {
 		img := u.win.Canvas().Capture()
@@ -60,15 +67,31 @@ func TestUIScreens(t *testing.T) {
 	u.showSetup()
 	save("setup")
 	u.showMain()
-	save("play")
-	u.tabs.SelectIndex(1)
-	u.snapList.Select(0)
-	save("snapshots")
-	u.tabs.SelectIndex(2)
-	save("files")
-	u.tabs.SelectIndex(3)
-	save("about")
-	if len(u.snaps) != 2 {
+	if len(u.snaps) != 4 {
 		t.Fatalf("%d snapshots listed", len(u.snaps))
+	}
+	if g := GroupSessions(u.snaps); len(g) != 2 || g[0].Name != "2026-11-29_13-00-00-vr" ||
+		!strings.HasPrefix(g[0].Label(), "Game of ") || g[1].Label() != "Other snapshots" {
+		t.Fatalf("sessions %+v", g)
+	}
+	if u.picked != u.snaps[0].Dir {
+		t.Fatal("the newest snapshot is not picked")
+	}
+	u.picked = s.Dir
+	u.refreshReports(true)
+	save("main")
+
+	// the upgraded look is the default: shown and kept without the HD
+	// models (the game then starts classic), never saved as classic
+	u2 := NewUI(a, Config{Root: root, Language: "eng", Look: "upgraded", LastUpdateCheck: 1 << 40})
+	u2.showMain()
+	if u2.lookRadio.Selected != "Upgraded look (HD models)" || u2.cfg.Look != "upgraded" || u2.lookNote.Hidden {
+		t.Fatalf("look %q / %q, note hidden %v", u2.lookRadio.Selected, u2.cfg.Look, u2.lookNote.Hidden)
+	}
+	if LoadConfig().Look == "classic" {
+		t.Fatal("classic saved")
+	}
+	if c := (Config{}); LoadConfig().Look == "" || c.Look != "" {
+		t.Fatal("no default look")
 	}
 }

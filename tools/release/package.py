@@ -141,7 +141,7 @@ def stage_game(platform, stage):
 def stage_launcher(platform, stage):
     src = os.path.join(REPO, 'build', 'launcher')
     if platform == 'macos':
-        app = need(os.path.join(src, 'Syndicate Wars VR.app'))
+        app = need(os.path.join(src, 'Syndicate Wars.app'))
         shutil.copytree(app, os.path.join(stage, os.path.basename(app)), symlinks=True)
     else:
         name = 'syndicate-vr-launcher' + ('.exe' if platform == 'windows-x64' else '')

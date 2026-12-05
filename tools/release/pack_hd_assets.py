@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Packs the HD models (the upgraded look) for players: build/dist/syndicate-vr-hd-<v>.zip
 
-    tools/release/pack_hd_assets.py --assets ../assets3d --version 1 [--max-size 1024]
+    tools/release/pack_hd_assets.py --assets ../assets3d --version 1 \
+        --original "GOG=D:/GOG/Syndicate Wars/SWARS" [--max-size 1024]
+
+The pack is locked to the original game's files (--original, see
+launcher/hdlock): its files are encrypted, and the launcher unlocks them
+with the player's own copy of the game. Needs Go (go run ./cmd/hdlock).
 
 Reads the assets repository (only reads it): the files the viewer loads,
 models/ (the GLB models, models/scale.json) and effects/effects.json, as
@@ -115,7 +120,13 @@ def main():
     ap.add_argument('--max-size', type=int, default=1024)
     ap.add_argument('--quality', type=int, default=88)
     ap.add_argument('--out', default=os.path.join(REPO, 'build', 'dist'))
+    ap.add_argument('--original', action='append', default=[],
+                    help='[NAME=]DIR: a folder of the original game (GOG\'s SWARS, the CD\'s GAME) to lock the '
+                    'pack to; repeat for versions whose files differ')
+    ap.add_argument('--unlocked', action='store_true', help='no lock (tests only)')
     a = ap.parse_args()
+    if not a.original and not a.unlocked:
+        sys.exit('give --original DIR (the original game, to lock the pack to), or --unlocked')
     files = subprocess.run(['git', '-C', a.assets, 'ls-files', 'models', 'effects/effects.json'],
                            capture_output=True, text=True, check=True).stdout.split('\n')
     files = [f for f in files if f and (f.endswith('.glb') or f.endswith('.json'))]
@@ -138,6 +149,15 @@ def main():
         z.writestr('hd-readme.txt', 'Syndicate Wars VR: the upgraded look\'s models (HD pack '
                    f'{a.version}), installed by the launcher.\n')
     os.replace(zpath + '.part', zpath)
+    if a.original:
+        # locked to the original game's files (launcher/hdlock): the pack
+        # opens only for players who have them
+        cmd = ['go', 'run', './cmd/hdlock', 'seal', '-in', zpath]
+        for o in a.original:
+            cmd += ['-original', o]
+        subprocess.run(cmd, cwd=os.path.join(REPO, 'launcher'), check=True)
+    else:
+        print('warning: not locked (--unlocked): anyone can unpack it')
     h = hashlib.sha256(open(zpath, 'rb').read()).hexdigest()
     with open(zpath + '.sha256', 'w', newline='\n') as f:
         f.write(f'{h}  {os.path.basename(zpath)}\n')

@@ -20,6 +20,9 @@ type Snapshot struct {
 	Time  time.Time
 	State map[string]any
 	Size  int64
+	Files int
+	// Session: the folder of the game it was taken in ("" if none)
+	Session string
 }
 
 func (s Snapshot) str(key string) string {
@@ -71,43 +74,211 @@ func (s Snapshot) Thumbnail() string {
 	return ""
 }
 
-// ListSnapshots lists the finished snapshots, newest first.
+// ListSnapshots lists the finished snapshots, newest first. The launcher
+// gives each game it starts a session folder (snapshots/<start>-<mode>/),
+// so they are one level down; a game started without it puts them at the
+// top.
 func ListSnapshots(dir string) []Snapshot {
-	ents, _ := os.ReadDir(dir)
 	var out []Snapshot
+	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		if !e.IsDir() || strings.HasSuffix(e.Name(), ".tmp") {
 			continue
 		}
-		s := Snapshot{Name: e.Name(), Dir: filepath.Join(dir, e.Name())}
-		const stamp = "2006-01-02_15-04-05" // the name, maybe with _2 after
-		if t, err := time.ParseInLocation(stamp, e.Name()[:min(len(stamp), len(e.Name()))], time.Local); err == nil {
-			s.Time = t
-		} else if info, err := e.Info(); err == nil {
-			s.Time = info.ModTime()
+		d := filepath.Join(dir, e.Name())
+		if isSnapshotDir(d) {
+			out = append(out, readSnapshot(d, "", e))
+			continue
 		}
-		if b, err := os.ReadFile(filepath.Join(s.Dir, "state.json")); err == nil {
-			_ = json.Unmarshal(b, &s.State)
-		}
-		_ = filepath.Walk(s.Dir, func(_ string, info os.FileInfo, err error) error {
-			if err == nil && !info.IsDir() {
-				s.Size += info.Size()
+		sub, _ := os.ReadDir(d)
+		for _, f := range sub {
+			if f.IsDir() && !strings.HasSuffix(f.Name(), ".tmp") && isSnapshotDir(filepath.Join(d, f.Name())) {
+				out = append(out, readSnapshot(filepath.Join(d, f.Name()), e.Name(), f))
 			}
-			return nil
-		})
-		out = append(out, s)
+		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name > out[j].Name })
+	sort.SliceStable(out, func(i, j int) bool {
+		if !out[i].Time.Equal(out[j].Time) {
+			return out[i].Time.After(out[j].Time)
+		}
+		return out[i].Name > out[j].Name
+	})
 	return out
 }
 
-func DeleteSnapshot(s Snapshot) error { return os.RemoveAll(s.Dir) }
+// isSnapshotDir: a snapshot has its state.json (a session folder has none).
+func isSnapshotDir(d string) bool {
+	_, err := os.Stat(filepath.Join(d, "state.json"))
+	return err == nil
+}
+
+func readSnapshot(d, session string, e os.DirEntry) Snapshot {
+	s := Snapshot{Name: e.Name(), Dir: d, Session: session}
+	const stamp = "2006-01-02_15-04-05" // the name, maybe with _2 after
+	if t, err := time.ParseInLocation(stamp, e.Name()[:min(len(stamp), len(e.Name()))], time.Local); err == nil {
+		s.Time = t
+	} else if info, err := e.Info(); err == nil {
+		s.Time = info.ModTime()
+	}
+	if b, err := os.ReadFile(filepath.Join(d, "state.json")); err == nil {
+		_ = json.Unmarshal(b, &s.State)
+	}
+	_ = filepath.Walk(d, func(_ string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() {
+			s.Size += info.Size()
+			s.Files++
+		}
+		return nil
+	})
+	return s
+}
+
+// Session is the snapshots of one game.
+type Session struct {
+	Name  string // its folder ("" for the snapshots outside any)
+	Snaps []Snapshot
+}
+
+// Label names a session for the list: "Game of Thu 4 Dec, 16:30 (VR)".
+func (g Session) Label() string {
+	const stamp = "2006-01-02_15-04-05"
+	if len(g.Name) >= len(stamp) {
+		if t, err := time.ParseInLocation(stamp, g.Name[:len(stamp)], time.Local); err == nil {
+			mode := strings.TrimPrefix(g.Name[len(stamp):], "-")
+			switch mode {
+			case "vr":
+				mode = " (VR)"
+			case "flat":
+				mode = " (flat)"
+			default:
+				mode = ""
+			}
+			return "Game of " + t.Format("Mon 2 Jan, 15:04") + mode
+		}
+	}
+	if g.Name == "" {
+		return "Other snapshots"
+	}
+	return g.Name
+}
+
+// GroupSessions groups snapshots (newest first) by session, newest first.
+func GroupSessions(snaps []Snapshot) []Session {
+	var out []Session
+	idx := map[string]int{}
+	for _, s := range snaps {
+		i, ok := idx[s.Session]
+		if !ok {
+			i = len(out)
+			idx[s.Session] = i
+			out = append(out, Session{Name: s.Session})
+		}
+		out[i].Snaps = append(out[i].Snaps, s)
+	}
+	return out
+}
+
+// DeleteSnapshot removes a snapshot, and its session's folder once empty.
+func DeleteSnapshot(s Snapshot) error {
+	if err := os.RemoveAll(s.Dir); err != nil {
+		return err
+	}
+	if s.Session != "" {
+		_ = os.Remove(filepath.Dir(s.Dir)) // only if empty
+	}
+	return nil
+}
+
+// DeleteAllSnapshots empties the snapshots folder. Zips already saved
+// elsewhere stay.
+func DeleteAllSnapshots(dir string) error {
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	for _, e := range ents {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RemoveEmptySession removes a session folder no snapshot was saved in.
+func RemoveEmptySession(dir string) {
+	if ents, err := os.ReadDir(dir); err == nil && len(ents) == 0 {
+		_ = os.Remove(dir)
+	}
+}
 
 // ZipName is the report's file name.
 func (s Snapshot) ZipName() string { return "syndicate-vr-report-" + s.Name + ".zip" }
 
+// GitHubAttachLimit is the largest file GitHub takes in an issue.
+const GitHubAttachLimit = 25 * 1000 * 1000
+
+// SystemReport describes this computer and install for a bug report.
+func SystemReport(l Layout, cfg Config) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Syndicate Wars bug report\n")
+	fmt.Fprintf(&b, "created: %s\n", time.Now().Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(&b, "launcher: %s (%s)\n", Version, Platform())
+	fmt.Fprintf(&b, "game: %s\n", orNone(l.CurrentVersion()))
+	fmt.Fprintf(&b, "HD models: %s\n", orNone(l.HDVersion()))
+	fmt.Fprintf(&b, "system: %s\n", osVersion())
+	if ok, why := VRAvailable(); ok {
+		fmt.Fprintf(&b, "OpenXR runtime: %s\n", runtimeName(why))
+	} else {
+		fmt.Fprintf(&b, "OpenXR runtime: none (%s)\n", why)
+	}
+	src := "none"
+	if cfg.Source != "" {
+		if p, err := ProbeSource(cfg.Source); err == nil {
+			src = p.Kind.String()
+		} else {
+			src = "not found any more"
+		}
+	}
+	fmt.Fprintf(&b, "original game: %s, language %s\n", src, LanguageName(cfg.Language))
+	fmt.Fprintf(&b, "starting look: %s\n", cfg.Look)
+	if cfg.ExtraArgs != "" {
+		fmt.Fprintf(&b, "extra options: %s\n", cfg.ExtraArgs)
+	}
+	return redactHome(b.String())
+}
+
+// ReportZip saves a snapshot as a bug report zip: the snapshot, the
+// system's description (system.txt) and the launcher's log.
+func ReportZip(s Snapshot, dest string, system string) (int64, error) {
+	extra := map[string][]byte{}
+	if system != "" {
+		extra["system.txt"] = []byte(system)
+	}
+	if p := LauncherLogPath(); p != "" {
+		if b, err := os.ReadFile(p); err == nil {
+			if len(b) > 512<<10 {
+				b = b[len(b)-512<<10:]
+			}
+			extra["launcher.log"] = b
+		}
+	}
+	if err := zipSnapshot(s, dest, extra); err != nil {
+		return 0, err
+	}
+	st, err := os.Stat(dest)
+	if err != nil {
+		return 0, err
+	}
+	return st.Size(), nil
+}
+
 // ZipSnapshot packs a snapshot into dest.
-func ZipSnapshot(s Snapshot, dest string) error {
+func ZipSnapshot(s Snapshot, dest string) error { return zipSnapshot(s, dest, nil) }
+
+func zipSnapshot(s Snapshot, dest string, extra map[string][]byte) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
 		return err
 	}
@@ -143,6 +314,20 @@ func ZipSnapshot(s Snapshot, dest string) error {
 		_, err = io.Copy(w, in)
 		return err
 	})
+	names := make([]string, 0, len(extra))
+	for n := range extra {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if err != nil {
+			break
+		}
+		var w io.Writer
+		if w, err = zw.Create(n); err == nil {
+			_, err = w.Write(extra[n])
+		}
+	}
 	if cerr := zw.Close(); err == nil {
 		err = cerr
 	}

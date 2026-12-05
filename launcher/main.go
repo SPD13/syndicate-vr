@@ -1,4 +1,4 @@
-// Syndicate Wars VR launcher: installs the game from the original one,
+// Syndicate Wars launcher: installs the game from the original one,
 // plays it (VR or flat), keeps it up to date from GitHub's releases, and
 // turns the in-game snapshots into bug reports.
 //
@@ -48,6 +48,8 @@ func main() {
 		cfg.ExtraArgs = *gameArgs
 	}
 	if *installFrom != "" || *play != "" || *update {
+		SetLogRoot(cfg.Root)
+		logStart()
 		os.Exit(headless(cfg, *installFrom, *lang, !*noMusic, *localBuild, *play, *update))
 	}
 	a := app.NewWithID("io.github.spd13.syndicate-vr")

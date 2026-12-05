@@ -64,6 +64,7 @@ type Run struct {
 	Started time.Time
 	LogPath string // the game's log (--log)
 	OutPath string // its console output
+	SnapDir string // its session's snapshots (--snapshot-dir)
 	Args    []string
 	done    chan struct{}
 	exit    int
@@ -90,9 +91,13 @@ func LaunchGame(l Layout, cfg Config, mode Mode) (*Run, error) {
 		Started: time.Now(),
 		LogPath: filepath.Join(l.Logs(), stamp+"-"+string(mode)+".log"),
 		OutPath: filepath.Join(l.Logs(), stamp+"-"+string(mode)+".out.txt"),
+		SnapDir: filepath.Join(l.Snapshots(), stamp+"-"+string(mode)),
+	}
+	if err := os.MkdirAll(r.SnapDir, 0o755); err != nil {
+		return nil, err
 	}
 	look := cfg.Look
-	args := []string{"--data", l.GameData(), "--snapshot-dir", l.Snapshots(), "--log", r.LogPath,
+	args := []string{"--data", l.GameData(), "--snapshot-dir", r.SnapDir, "--log", r.LogPath,
 		"--launcher-version", Version}
 	if l.HDVersion() != "" {
 		args = append(args, "--assets", l.HD())
@@ -114,8 +119,11 @@ func LaunchGame(l Layout, cfg Config, mode Mode) (*Run, error) {
 	cmd.Stdout = out
 	cmd.Stderr = out
 	hideWindow(cmd)
+	logf("starting %s: %s %s", mode, filepath.Base(prog), strings.Join(args, " "))
 	if err := cmd.Start(); err != nil {
 		out.Close()
+		RemoveEmptySession(r.SnapDir)
+		logf("cannot start the game: %v", err)
 		return nil, err
 	}
 	r.Cmd = cmd
@@ -130,6 +138,8 @@ func LaunchGame(l Layout, cfg Config, mode Mode) (*Run, error) {
 				r.exit = cmd.ProcessState.ExitCode()
 			}
 		}
+		RemoveEmptySession(r.SnapDir)
+		logf("the game (%s) ended after %s with code %d", mode, time.Since(r.Started).Round(time.Second), r.exit)
 		close(r.done)
 	}()
 	return r, nil
@@ -174,7 +184,7 @@ func pruneLogs(dir string, keep int) {
 	ents, _ := os.ReadDir(dir)
 	var names []string
 	for _, e := range ents {
-		if !e.IsDir() {
+		if !e.IsDir() && !strings.HasPrefix(e.Name(), "launcher") {
 			names = append(names, e.Name())
 		}
 	}
@@ -190,7 +200,11 @@ func pruneLogs(dir string, keep int) {
 // pictures, but the logs and what the launcher knows.
 func CrashSnapshot(l Layout, r *Run, exitCode int) (string, error) {
 	stamp := time.Now().Format("2006-01-02_15-04-05")
-	dir := filepath.Join(l.Snapshots(), stamp)
+	parent := r.SnapDir
+	if parent == "" {
+		parent = l.Snapshots()
+	}
+	dir := filepath.Join(parent, stamp)
 	tmp := dir + ".tmp"
 	if err := os.MkdirAll(tmp, 0o755); err != nil {
 		return "", err
@@ -217,6 +231,7 @@ func CrashSnapshot(l Layout, r *Run, exitCode int) (string, error) {
 	if err := os.Rename(tmp, dir); err != nil {
 		return "", err
 	}
+	logf("crash report made: %s", dir)
 	return dir, nil
 }
 

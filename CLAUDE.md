@@ -136,8 +136,12 @@ lack clobber lists and break under optimisation.
   to Windows).
 - Players use the launcher (`launcher/`, Go + Fyne, `launcher/build.sh`,
   `go test ./...` in `launcher/`; `docs/launcher.md`): it installs from
-  the original game, plays, updates from GitHub releases and makes bug
-  reports. Releases: `.github/workflows/release.yaml` on a `v*` tag,
+  the original game, plays (VR or flat), updates from GitHub releases and
+  makes bug reports (snapshots by game session, zip with `system.txt` and
+  `launcher.log`). One page with the banner, in the Privateer 2 VR
+  launcher's style; artwork in `launcher/assets/`, made by `launcher/art/`.
+  The HD pack is locked to the original game's files (`launcher/hdlock`,
+  sealed by `pack_hd_assets.py --original`; `docs/releasing.md`). Releases: `.github/workflows/release.yaml` on a `v*` tag,
   `tools/release/` (package, manifest, HD pack, a fake GitHub for tests;
   `docs/releasing.md`).
 - The direction: one C core, front ends per target (SDL desktop, VR,
