@@ -1209,7 +1209,8 @@ void read_write_set_flag(struct TbSerialDev *p_serdev, ushort port, ubyte c)
 #endif
 }
 
-void wait(u32 msec)
+// not "wait": macOS declares wait() (sys/wait.h) in its stdlib.h
+static void serial_wait_ms(u32 msec)
 {
 #if defined(DOS)||defined(GO32)
     delay(msec);
@@ -2092,13 +2093,13 @@ TbResult LbModemHangUp(ushort dev_id)
         return Lb_FAIL;
 
     read_write_clear_flag(p_serdev, p_serdev->field_1096 + 4, 0x01);
-    wait(1250);
+    serial_wait_ms(1250);
 
     read_write_set_flag(p_serdev, p_serdev->field_1096 + 4, 0x01);
-    wait(1300);
+    serial_wait_ms(1300);
 
     send_string(p_serdev, "+++");
-    wait(1300);
+    serial_wait_ms(1300);
 
     NetworkServicePtr.F.UsedSessionInit = NetworkServicePtr.F.SessionHangUp;
     ret = get_modem_response(p_serdev);
