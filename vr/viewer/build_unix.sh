@@ -46,7 +46,8 @@ if [ "$OS" = Darwin ]; then
         WHOLE="$WHOLE -Wl,-force_load,$l"
     done
     GROUP="$GAME/lib/libswrender.a $GAME/lib/libswworld.a $GAME/lib/libbullfrog.a $GAME/lib/libbfsound.a"
-    GL="-framework OpenGL"
+    # the game's packed tables hold unaligned pointers (see configure.ac)
+    GL="-framework OpenGL -Wl,-no_fixup_chains"
     RPATH=""
     STATIC_CXX=""
 else

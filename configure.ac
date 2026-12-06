@@ -134,6 +134,13 @@ case "$host" in
 esac
 
 AM_CONDITIONAL([TARGET_WINDOWS], [test "$have_windows" = "yes"])
+AM_CONDITIONAL([TARGET_DARWIN], [test "$have_darwin" = "yes"])
+
+# macOS: the game's tables are packed structs holding pointers; Apple's
+# linker refuses unaligned pointers in its default (chained) fixups
+AS_IF([test "$have_darwin" = "yes"], [
+  LDFLAGS="$LDFLAGS -Wl,-no_fixup_chains"
+])
 
 # On Windows, we can optionaly include resources in the executable.
 AM_CONDITIONAL([HAS_WINDRES], [test -n "${WINDRES}" -a "$have_windows" = "yes"])

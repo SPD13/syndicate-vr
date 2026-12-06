@@ -360,7 +360,13 @@ $(libswarscore_a_OBJECTS) $(libswarsfe_a_OBJECTS) $(libswarstest_a_OBJECTS) $(li
 
 # The whole libraries go in, as when their objects were linked directly:
 # the asm reference and the wrappers reach functions nothing else references
+if TARGET_DARWIN
+# (Apple's linker: -force_load, one library each)
+syndwarsfx_LDFLAGS = -Wl,-force_load,libswarscore.a -Wl,-force_load,libswarsfe.a \
+  -Wl,-force_load,libswarstest.a -Wl,-force_load,libswarsview.a
+else
 syndwarsfx_LDFLAGS = -Wl,--whole-archive libswarscore.a libswarsfe.a libswarstest.a libswarsview.a -Wl,--no-whole-archive
+endif
 # (the drawing; the world data, libswworld, comes with LIBS for every program)
 syndwarsfx_LDADD = \
   $(syndwarsfx_WRAPPERS) $(syndwarsfx_RESRCS) ../lib/libswrender.a
