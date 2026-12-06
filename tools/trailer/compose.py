@@ -10,6 +10,9 @@ import sys
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import title  # noqa: E402
+
 D, REPO, A3 = sys.argv[1], sys.argv[2], sys.argv[3]
 K0 = int(sys.argv[4]) if len(sys.argv) > 4 else 0
 K1 = int(sys.argv[5]) if len(sys.argv) > 5 else 1800
@@ -22,7 +25,7 @@ MONO = os.path.join(REPO, 'build', 'vr-viewer', 'fonts', 'ShareTechMono-Regular.
 font = lambda p, s: ImageFont.truetype(p, s)
 F_TAG = font(MONO, 34)
 F_CAP = font(F + 'seguibl.ttf', 66)
-F_CARD = font(F + 'seguibl.ttf', 120)
+F_CARD = font(title.ORB, 104)
 F_END = font(F + 'segoeuib.ttf', 44)
 F_SMALL = font(F + 'segoeui.ttf', 30)
 ORANGE = (255, 140, 30)
@@ -91,6 +94,9 @@ def card(text, sub=None, a=1.0):
     return im
 
 
+LOGO, FACE = title.load_poster(os.path.join(D, 'poster.jpg'))
+VR = title.chrome_text('VR', 160)
+BLOCK = title.logo_block(LOGO, VR, 900)[0]
 HERO = Image.open(os.path.join(REPO, 'launcher', 'assets', 'hero.jpg')).convert('RGB')
 
 
@@ -153,7 +159,7 @@ def bright(im, k=1.35, c=1.1):
 
 # shot list: (start, end, function of local time -> image, caption list)
 SHOTS = [
-    (0, 4, lambda t: hero_frame(0.92 + 0.05 * t / 4), []),
+    (0, 4, lambda t: title.title_frame(LOGO, FACE, t, vr=VR, bg=BG), []),
     (4, 8, None, [('1996', 'The original sprite', 4.2, 5.7), ('NOW', 'Rebuilt in 3D', 6.3, 7.9)]),
     (8, 12, lambda t: render('m1', min(int(t * FPS), 119)),
      [('EUROCORP AGENT', 'Every character rebuilt in HD', 8.3, 11.8)]),
@@ -162,12 +168,14 @@ SHOTS = [
      [('CHURCH OF THE NEW EPOCH', 'Simulated capes and cloth', 15.3, 18.8)]),
     (19, 23, gallery, [('13 CHARACTERS', 'Police, mercenaries, the whole city', 20.4, 22.9)]),
     (23, 24, lambda t: card('PLAY IN VR', 'OPENXR  ·  STEAMVR  ·  QUEST LINK', min(1.0, t / 0.2)), []),
-    (24, 31, lambda t: bright(rec('v1', min(int(t * FPS), 239)), 1.45, 1.12), [('VR', 'The city on your table', 24.4, 30.8)]),
-    (31, 36, lambda t: rec('v2', min(int(t * FPS), 179)), [('VR', 'Your squad, up close', 31.3, 35.8)]),
-    (36, 40, lambda t: zoom(rec('v3', min(int(t * FPS) + 30, 179)), 1.9, 940, 430),
-     [('VR', 'Point. Shoot. Command.', 36.3, 39.8)]),
-    (40, 46, lambda t: bright(rec('v4', min(int(t * FPS), 209))),
-     [('VR', 'The mission at your fingertips', 40.4, 45.8)]),
+    (24, 29, lambda t: bright(rec('v1', min(int(t * FPS), 239)), 1.45, 1.12), [('VR', 'The city on your table', 24.4, 28.8)]),
+    (29, 33, lambda t: rec('v2', min(int(t * FPS), 179)), [('VR', 'Your squad, up close', 29.3, 32.8)]),
+    (33, 37, lambda t: zoom(rec('v3', min(int(t * FPS) + 30, 179)), 1.9, 940, 430),
+     [('VR', 'Point. Shoot. Command.', 33.3, 36.8)]),
+    (37, 41, lambda t: bright(rec('v4', min(int(t * FPS), 209))),
+     [('VR', 'The mission at your fingertips', 37.3, 40.8)]),
+    (41, 46, lambda t: zoom(bright(rec('f1', min(int(t * FPS) + 15, 179)), 1.3, 1.08), 1.2, 900, 480),
+     [('FOG OF WAR', 'See only what your agents see', 41.9, 45.8)]),
     (46, 54, lambda t: zoom(rec('h1', min(int(t * FPS), 299)), 1.4, 960, 560),
      [('ON THE PC', 'No headset? Play in a window', 46.3, 49.8),
       ('F7', 'The original look...', 50.1, 51.4), ('F7', '...or HD, any time', 51.6, 53.9)]),
@@ -176,7 +184,9 @@ SHOTS = [
 
 
 def end_card(t):
-    im = hero_frame(0.62, y=110, dim=min(1.0, 0.3 + t / 0.8))
+    im = Image.new('RGB', (W, H), BG)
+    la = min(1.0, t / 0.8)
+    im.paste(BLOCK.convert('RGB'), ((W - BLOCK.width) // 2, 170), BLOCK.getchannel('A').point(lambda p: int(p * la)))
     d = ImageDraw.Draw(im)
     a = max(0.0, min(1.0, (t - 0.5) / 0.6))
     lines = [
@@ -212,7 +222,7 @@ for k in range(K0, min(K1, 60 * FPS)):
     else:
         im = fn(t)
     for tag, text, c0, c1 in caps:
-        im = caption(im, tag, text, fade_alpha(T, c0, c1), CYAN if tag in ('VR', 'F7') else ORANGE)
+        im = caption(im, tag, text, fade_alpha(T, c0, c1), CYAN if tag in ('VR', 'F7', 'FOG OF WAR') else ORANGE)
     # in from black, a flash at the VR section, out to black
     if T < 0.6:
         im = Image.blend(Image.new('RGB', (W, H)), im, T / 0.6)

@@ -8,6 +8,7 @@ both looks. Everything is made here, with no video tool but Blender (5.0):
 | `turntable.py` | Blender: one character of `assets3d` playing one clip, the camera orbiting |
 | `tojpg.py` | A recording's TGA frames to JPEG (`--fps 30`: spreads a real-time recording on a regular rate) |
 | `music.py` | The music, synthesised with numpy (60 s, 120 BPM) |
+| `title.py` | The title: the poster's face and chrome lettering, a chrome "VR" in Orbitron (`ORBITBN.TTF`) |
 | `compose.py` | Every frame of the trailer: the shots, captions, the gallery, the title and end cards |
 | `encode.py` | Blender: the frames and the music into an MP4 (H.264, AAC) |
 
@@ -25,8 +26,9 @@ V="--desktop --mission 0,1 --look upgraded --no-fog --no-desktop-frame --window 
 ./syndwars-vr-table.exe $V --zoom 1800 --orbit-ground --orbit 2.2 0.55 0.5 --orbit-spin 0.05 \
     --key ] 15.2 --press 960 200 16 2 3.5 --record T/rec/v3 30 6 15.5
 ./syndwars-vr-table.exe $V --table-only --zoom 6000 --orbit 0.9 0.75 1.35 --orbit-spin 0.12 --record T/rec/v4 30 7 18
+./syndwars-vr-table.exe $V --zoom 4000 --orbit-ground --orbit 0.6 0.95 1.1 --orbit-spin 0.06 --key G 16.5 --record T/rec/f1 30 6 15
 ./syndwars-hd.exe --mission 0,1 --look upgraded --window 1920x1080 --key F7 18 --key F7 21.5 --record T/rec/h1 30 10 14
-python tojpg.py T/rec/v1          # (v2, v3, v4 the same)
+python tojpg.py T/rec/v1          # (v2, v3, v4, f1 the same)
 python tojpg.py T/rec/h1 --fps 30
 ```
 
@@ -53,9 +55,15 @@ python compose.py T <repository> <assets3d> 900 1800
 blender -b --factory-startup --python encode.py -- T/out T/music.wav T/syndicate-vr-trailer.mp4
 ```
 
+`f1` starts without the fog (`$V` has `--no-fog`) and G switches it on
+at 16.5 s.
+
 `compose.py` holds the shot list (times, captions); it uses Windows'
-Segoe UI fonts and the viewer's Share Tech Mono. The title and end cards
-use the launcher's banner (`launcher/assets/hero.jpg`).
+Segoe UI and Orbitron fonts and the viewer's Share Tech Mono. The title
+and end cards need `T/poster.jpg`, the Syndicate Wars poster (1000 x
+1500, the title lettering at the top; not in the repository: it is EA's
+artwork). `title.py` cuts the lettering out by its brightness, so another
+picture needs its crop boxes adjusted.
 
 Finding a shot: record at full rate (30) for a fraction of a second and
 look at the frame; at a low rate the camera's glides go slower (a frame's
