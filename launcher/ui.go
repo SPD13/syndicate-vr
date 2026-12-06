@@ -556,7 +556,7 @@ func (u *UI) playCard() fyne.CanvasObject {
 	u.playStatus.Wrapping = fyne.TextWrapWord
 	u.playStatus.Hide()
 	tips := widget.NewLabel("F7 switches between the classic and the upgraded look.  " +
-		"Print Screen saves a snapshot for a bug report (in VR: hold the left menu button for a second).")
+		"Print Screen saves a snapshot for a bug report (in VR: hold the left grip for a second; Touch: the left menu button).")
 	tips.Wrapping = fyne.TextWrapWord
 	tips.Importance = widget.LowImportance
 	tiles := container.New(&tileRow{h: 86}, u.vrTile.obj, u.flatTile.obj)
@@ -1039,7 +1039,7 @@ func orNone(s string) string {
 
 func (u *UI) reportsCard() fyne.CanvasObject {
 	help := widget.NewLabel("When something goes wrong in the game, press Print Screen while it is on screen " +
-		"(in VR: hold the left menu button for a second). The game saves a snapshot: the pictures of the " +
+		"(in VR: hold the left grip for a second; Touch: the left menu button). The game saves a snapshot: the pictures of the " +
 		"screen and both eyes, the game's state and its log. Pick it below, then Report on GitHub: the zip is " +
 		"saved in your Downloads folder and a new issue opens, already filled in; drag the zip into it and " +
 		"describe what happened.")
@@ -1120,7 +1120,7 @@ func (u *UI) refreshReports(force bool) {
 	u.reportsBox.RemoveAll()
 	if len(snaps) == 0 {
 		u.reportsBox.Add(message(widget.NewLabel("No snapshots yet. In the game, press Print Screen when the "+
-			"problem is on screen (in VR: hold the left menu button), then come back here."), "warn"))
+			"problem is on screen (in VR: hold the left grip), then come back here."), "warn"))
 	}
 	for _, g := range GroupSessions(snaps) {
 		h := canvas.NewText(g.Label(), colMuted)

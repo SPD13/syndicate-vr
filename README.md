@@ -11,8 +11,9 @@ launcher that installs and updates everything.
 Windows x64, Linux x64 and arm64, macOS (Apple Silicon, untested).
 
 - [You need the original game](#you-need-the-original-game)
-- [Installing](#installing)
-- [Using the launcher](#using-the-launcher)
+- [Installing](#installing), step by step
+- [Playing](#playing): VR or on the PC, updates, bug reports
+- [Options](#options): extra options, keys, [VR controllers](#vr-controllers)
 - [The HD models](#the-hd-models)
 - [About SyndWarsFX, and building from source](#syndwarsfx)
 
@@ -41,76 +42,207 @@ window on Windows, Linux or macOS.
 
 ## Installing
 
-1. **Install Syndicate Wars** from GOG (or have the CD's files at hand).
-2. **Download the installer**, the launcher, from the
-   [latest release](https://github.com/SPD13/syndicate-vr/releases/latest):
+The launcher is the installer: it finds your original game, copies its
+files, downloads the rest and keeps everything up to date. Nothing else
+needs to be installed by hand.
 
-   | System | File | Start |
-   |---|---|---|
-   | Windows | `syndicate-vr-launcher-<version>-windows-x64.zip` | `syndicate-vr-launcher.exe` |
-   | Linux (PC) | `syndicate-vr-launcher-<version>-linux-x64.zip` | `syndicate-vr-launcher` |
-   | Linux (ARM64) | `syndicate-vr-launcher-<version>-linux-arm64.zip` | `syndicate-vr-launcher` |
-   | macOS (Apple Silicon) | `syndicate-vr-launcher-<version>-macos.zip` | `Syndicate Wars.app` |
+### 1. Get the original game
 
-   The other files of the release (game files, HD models, `manifest.json`)
-   are for the launcher: it downloads them by itself.
-3. **Unzip it anywhere and start it.**
-   - Windows may show "Windows protected your PC" for a new program:
-     choose **More info**, then **Run anyway**.
-   - On Linux it needs OpenGL and X11 or XWayland, which desktops have.
-   - On macOS the app isn't signed by Apple yet. The first time,
-     right-click it, choose **Open**, then **Open** again. If macOS still
-     refuses, run `xattr -dr com.apple.quarantine "Syndicate Wars.app"`
-     in Terminal.
-4. **Check the original game it found**, then click **Install**:
+Install Syndicate Wars from [GOG.com](https://www.gog.com/en/game/syndicate_wars)
+(or have the DOS CD's files at hand). The launcher looks for it by
+itself; you don't need to start it once.
 
-   ![The launcher's first page: the original game it found, the language, the install folder, music and the HD models](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-setup.png?raw=true)
+### 2. Download the launcher
 
-   - **Original game:** the launcher looks for GOG's install (on Linux,
-     through Heroic, Lutris or Wine too), or an installed SyndWarsFX. If
-     it finds nothing, click **Choose folder...** and pick GOG's folder
-     (the one with `SWARS` inside) or the CD's (the one with `GAME`
-     inside).
-   - **Language:** English, French, German, Italian, Polish, Spanish or
-     Swedish (a CD offers the languages it has).
-   - **Install folder:** where everything goes, by default
-     `%LOCALAPPDATA%\SyndicateVR` on Windows,
-     `~/.local/share/syndicate-vr` on Linux and
-     `~/Library/Application Support/SyndicateVR` on macOS.
-   - **Music:** converted from GOG's CD image.
-   - **HD models:** the upgraded look, about 190 MB. They can also be
-     added later.
+From the **[latest release](https://github.com/SPD13/syndicate-vr/releases/latest)**,
+download the file for your system:
 
-   The launcher downloads the game's programs, copies your original
-   files, downloads the fan expansion's level, graphics and sound
-   packages, converts the music and unlocks the HD models. Each download
-   is checked, and a cancelled or failed install leaves nothing broken.
+| System | File | Start |
+|---|---|---|
+| Windows | `syndicate-vr-launcher-<version>-windows-x64.zip` | `syndicate-vr-launcher.exe` |
+| Linux (PC) | `syndicate-vr-launcher-<version>-linux-x64.zip` | `syndicate-vr-launcher` |
+| Linux (ARM64) | `syndicate-vr-launcher-<version>-linux-arm64.zip` | `syndicate-vr-launcher` |
+| macOS (Apple Silicon) | `syndicate-vr-launcher-<version>-macos.zip` | `Syndicate Wars.app` |
 
-## Using the launcher
+The other files of the release (game files, HD models, `manifest.json`)
+are for the launcher: it downloads them by itself.
 
-Once installed, the launcher opens on this page:
+### 3. Unzip it anywhere and start it
+
+- **Windows** may show "Windows protected your PC" for a new program:
+  choose **More info**, then **Run anyway**.
+- **Linux** needs OpenGL and X11 or XWayland, which desktops have.
+- **macOS:** the app isn't signed by Apple yet. The first time,
+  right-click it, choose **Open**, then **Open** again. If macOS still
+  refuses, run `xattr -dr com.apple.quarantine "Syndicate Wars.app"`
+  in Terminal.
+
+### 4. Check the original game it found
+
+The first start opens the install page:
+
+![The launcher's install page: the original game it found, the language, the install folder, music and the HD models](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-setup.png?raw=true)
+
+**① Original game.** A green tick means a usable copy was found. The
+launcher looks for GOG's install (on Linux through Heroic, Lutris or
+Wine too) and for an installed SyndWarsFX. If several are found, pick
+one. If none is, click **Choose folder...** and pick GOG's folder (the
+one with `SWARS` inside) or the CD's (the one with `GAME` inside). The
+line under it says what was recognised.
+
+**② Install.** Check the choices, then click **Install**:
+
+| Choice | What it does |
+|---|---|
+| **Language** | The game's texts and speech: English, French, German, Italian, Polish, Spanish or Swedish (a CD offers the languages it has). |
+| **Install folder** | Where everything goes. By default `%LOCALAPPDATA%\SyndicateVR` (Windows), `~/.local/share/syndicate-vr` (Linux), `~/Library/Application Support/SyndicateVR` (macOS). **Change...** picks another one. |
+| **Music** | Converts GOG's CD audio tracks into the game's music. A CD folder has no audio: copy `track_1.ogg` to `track_3.ogg` into `gamedata/music` yourself. |
+| **Download the HD models** | The upgraded look, about 200 MB. Leave it ticked to play with the 3D models; it can also be added later from the main page. |
+
+### 5. Wait for the install
+
+![The install running: the progress bar and the step it is at](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-installing.png?raw=true)
+
+The launcher downloads the game's programs, copies your original files,
+downloads the fan expansion's level, graphics and sound packages,
+converts the music, then downloads and unlocks the HD models. The bar
+and the line under it show the current step. Each download is checked;
+**Cancel** stops at any time, and a cancelled or failed install leaves
+nothing broken: click **Install** again to start over. Your original
+install is never changed. When it's done, the main page opens.
+
+## Playing
+
+From now on the launcher opens on its main page:
 
 ![The launcher's main page: Play in VR or on the PC, the starting look, the installed version and HD models, and bug reports](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-main.png?raw=true)
 
-- **Play in VR** (Windows, greyed out without an OpenXR runtime) shows
-  the mission as a 3D city on a table, played with the controllers.
-  The desktop window shows the same game.
-- **Play on the PC** plays the whole game in a window, without a
-  headset.
-- **Starting look:** the upgraded look (the HD models) or the classic
-  one. **F7** in the game switches between them at any time.
-- **Game:** the installed version and the latest release. When a new
-  release is out, the launcher offers it (at most once a day) and
-  updates the game, the HD models and itself. The previous version is
-  kept, and **Go back** returns to it.
-- **Report a bug:** when something goes wrong, press **Print Screen** in
-  the game (in VR: hold the left menu button for a second). The game
-  saves a snapshot: pictures of the screen and both eyes, the game's
-  state and its log. Pick it in the launcher and click **Open a GitHub
-  issue**: the report is saved as a zip and a new issue opens, ready to
-  fill in. Drag the zip into it.
+### Play in VR
 
-The launcher's guide, with all its options: [docs/launcher.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/launcher.md).
+1. **Start SteamVR** (or your OpenXR runtime: Meta Quest Link, Virtual
+   Desktop...) with the headset and the controllers
+   switched on.
+2. Click **Play in VR**. The tile is greyed out, with the reason under
+   it, when no OpenXR runtime is installed (VR is Windows only).
+3. In the headset, the game's intro and menus show on a big screen in
+   front of you. Point at it with the right controller (a blue beam)
+   and click with the bottom trigger. When a text box needs typing (the
+   login name, a save's name), a keyboard appears over the table: point
+   at its keys and click.
+4. When a mission starts the screen goes and **the city is a miniature
+   on a table** in front of you. Point at an agent to select it, at the
+   ground to walk, at a target to shoot. The agents' panels are on your
+   other wrist, the mission's objective just above them. See
+   [the controllers](#vr-controllers) below.
+
+The desktop window shows the same game at the same time, and plays with
+the mouse and keyboard as the original: someone can play on the PC while
+you watch in the headset, or the other way round.
+
+### Play on the PC
+
+**Play on the PC** plays the whole game in a window, without a headset,
+on Windows, Linux or macOS. The mouse and keyboard work as in the
+original game. **F7** switches between the classic look and the HD
+models at any time.
+
+### Starting look
+
+**Upgraded look (HD models)** or **Classic look** (the original sprites):
+the look each game starts in. F7 (desktop) and B on the right controller
+(VR) switch it while playing. Without the HD models the game always
+starts in the classic look.
+
+### Updates
+
+The launcher checks GitHub for a new release at most once a day (or
+when you click **Check for updates**) and offers it:
+
+![An update offered: the new version and what's new, Update now or Later](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-update.png?raw=true)
+
+**Update now** updates the game, the HD models when they changed, and
+the launcher itself, which restarts. The previous version is kept:
+**Go back to version ...** returns to it. **Later** skips that version until the next
+one. The **Game** card also has **Remove HD models** (or **Install HD
+models**), **Reinstall game files...** (from the original game again)
+and **Open install folder**.
+
+### Reporting a bug
+
+When something goes wrong in the game, press **Print Screen** (in VR:
+hold the left grip for a second; Touch controllers: the left menu
+button). The game saves a snapshot: pictures of the screen and both
+eyes, the game's state and its log. In the launcher's **Report a bug**
+card, pick the snapshot and click **Open a GitHub issue**: the report
+is saved as a zip in your Downloads folder and a new issue opens, ready
+to fill in. Drag the zip into it and say what happened.
+
+The launcher's full guide: [docs/launcher.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/launcher.md).
+
+## Options
+
+### Extra options for the game
+
+**Extra options for the game**, under the Play tiles, passes options to
+the game each time it starts (both VR and PC):
+
+![Extra options for the game, opened, with --fog-scale 1.5 --mission 0,1](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-options.png?raw=true)
+
+Options are separated by spaces. The most useful ones:
+
+| Option | Effect |
+|---|---|
+| `--mission C,M` | Starts straight in a mission, skipping the intro and menus (e.g. `--mission 0,1`, the first EuroCorp mission). |
+| `--no-fog` | VR: no fog of war, the whole city is visible. **G** (desktop) or the right grip (VR) switches it during the game. |
+| `--fog-scale F` | VR: how far the agents see; `1.5` is 50 % further, `0.5` half as far. |
+| `--fog-radius R` | VR: the agents' sight in map units (2560 is 10 tiles, about 23 m), instead of the default. |
+| `--zoom HALF` | VR: how much of the city the table shows at the start, in map units from its centre to its edge (1024 to 17000; default 5120). |
+| `--table-only` | VR: draws only the part of the city on the table, not the whole map around it. |
+| `--screen-size W` | VR: width in metres of the screen showing the intro, menus and briefings (default 1.7). |
+| `--desktop-look classic\|upgraded` | VR: the desktop window's starting look, if it should differ from the headset's. |
+| `--window WxH` | PC: the window's size at the start (default 1280x960; it can be resized). |
+
+Every option, with its default and details:
+[docs/vr-viewer-options.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/vr-viewer-options.md).
+
+The launcher has command-line options too (an install without the window,
+`--install-from DIR`; playing without it, `--play flat|vr`; updating,
+`--update`): see [docs/launcher.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/launcher.md).
+
+### Keys on the PC
+
+The original game's mouse and keyboard controls, plus:
+
+| Key | Action |
+|---|---|
+| **F7** | Classic look / HD models |
+| **Print Screen** | A snapshot for a bug report |
+
+In VR, the desktop window keeps these, and the game's own keys (the
+desktop's camera, its panels) still work alongside the headset.
+
+### VR controllers
+
+![The Steam Frame controllers, and what each button does in the game](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/steam-frame-controls.png?raw=true)
+
+**Pointing.** One hand points, with a blue beam, like the mouse: the
+right one at first. Pull a trigger of the other hand to point with that
+one instead (that press does nothing else). The agents' panels and the
+objective are on the wrist of the hand that isn't pointing.
+
+| Steam Frame | Valve Index | Oculus Touch | Action |
+|---|---|---|---|
+| Bottom trigger (R2 / L2) | Trigger | Trigger | Select an agent, walk to the ground, get in a vehicle, click the wrist panels, the screen or the keyboard; go on after a mission |
+| Top trigger (R1 / L1) | Grip | Grip | Shoot what the beam points at (hold to keep firing or to charge a weapon); the right click on panels and screen |
+| Left d-pad left / right | Left A / B | X / Y | Previous / next weapon |
+| Left stick | Left stick | Left stick | Move the map (up: towards what is ahead of you) |
+| Left stick click | Left stick click | Left stick click | Put the table in front of you |
+| Right stick | Right stick | Right stick | Zoom (up / down), turn the table (left / right) |
+| Right stick click | Right stick click | Right stick click | Whole city / the table only |
+| Right A | Right A | A | Link the headset's and the desktop's views on / off |
+| Right B | Right B | B | Classic look / HD models |
+| Left grip | Left trackpad press | Left menu button | Centre the view on the selected agent; hold a second: a snapshot for a bug report |
+| Right grip | (G on the desktop) | (G on the desktop) | Fog of war on / off |
 
 ## The HD models
 
