@@ -168,7 +168,7 @@ SHOTS = [
      [('CHURCH OF THE NEW EPOCH', 'Simulated capes and cloth', 15.3, 18.8)]),
     (19, 23, gallery, [('13 CHARACTERS', 'Police, mercenaries, the whole city', 20.4, 22.9)]),
     (23, 24, lambda t: card('PLAY IN VR', 'OPENXR  ·  STEAMVR  ·  QUEST LINK', min(1.0, t / 0.2)), []),
-    (24, 29, lambda t: bright(rec('v1', min(int(t * FPS), 239)), 1.45, 1.12), [('VR', 'The city on your table', 24.4, 28.8)]),
+    (24, 29, lambda t: zoom(bright(rec('v1', min(int(t * FPS), 239)), 1.45, 1.12), 1.0 + 0.3 * t / 5, 960, 525), [('VR', 'The city on your table', 24.4, 28.8)]),
     (29, 33, lambda t: rec('v2', min(int(t * FPS), 179)), [('VR', 'Your squad, up close', 29.3, 32.8)]),
     (33, 37, lambda t: zoom(rec('v3', min(int(t * FPS) + 30, 179)), 1.9, 940, 430),
      [('VR', 'Point. Shoot. Command.', 33.3, 36.8)]),

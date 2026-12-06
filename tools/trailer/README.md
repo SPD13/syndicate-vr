@@ -21,7 +21,7 @@ clock, so they are smooth whatever the machine.
 
 ```
 V="--desktop --mission 0,1 --look upgraded --no-fog --no-desktop-frame --window 1920x1080"
-./syndwars-vr-table.exe $V --zoom 4500 --orbit-ground --orbit 2.6 0.95 1.05 --orbit-spin 0.08 --record T/rec/v1 30 8 13
+./syndwars-vr-table.exe $V --zoom 4500 --orbit-ground --orbit 1.95 0.9 1.05 --orbit-spin 0.06 --record T/rec/v1 30 8 13
 ./syndwars-vr-table.exe $V --zoom 1300 --orbit-ground --orbit 0.6 0.38 0.42 --orbit-spin 0.14 --record T/rec/v2 30 6 15
 ./syndwars-vr-table.exe $V --zoom 1800 --orbit-ground --orbit 2.2 0.55 0.5 --orbit-spin 0.05 \
     --key ] 15.2 --press 960 200 16 2 3.5 --record T/rec/v3 30 6 15.5
