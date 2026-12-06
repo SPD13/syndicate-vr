@@ -12,7 +12,7 @@ labels: bug
 
 <!--
 In the game, press Print Screen when the problem is on screen (in VR: hold the
-left menu button for a second). Then, in the launcher, under "Report a bug",
+left grip for a second; Touch controllers: the left menu button). Then, in the launcher, under "Report a bug",
 pick the snapshot and press "Report on GitHub" (it fills this issue in) or
 "Save bug report (.zip)", and drag the zip from your Downloads folder here.
 -->
