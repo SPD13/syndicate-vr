@@ -1,19 +1,28 @@
 # The launcher's artwork
 
-`launcher/assets/` holds what the launcher shows. It is built in the style
-of the Privateer 2 VR launcher: the game's logo on the left, the rebuilt
-3D agents on the right, over the game's city.
+`launcher/assets/` holds what the launcher shows. It is laid out as the
+Privateer 2 VR launcher's: the game's logo on the left, a picture on the
+right. The banner shares its look with the trailer (`tools/trailer/`).
 
 | File | Content |
 |---|---|
-| `hero.jpg` (1520 x 520) | The banner. It has the original logo, a "VR + HD" badge, and four agents (the upgraded look's model, `assets3d/models/agent/agent_armed.glb`) lit in red and cyan, over a city view taken from the game with the upgraded look |
+| `hero.jpg` (1520 x 520) | The banner: the Syndicate Wars poster's chrome "SYNDICATE WARS" lettering with a chrome "VR" beside "WARS" and "+ HD MODELS" under it, and the poster's chrome face on the right. The window crops its top and bottom (more the wider it is), so the lettering stays in the middle |
 | `icon.png`, `icon.ico` | One agent close up, with the game's red "S" emblem. Used for the window, the Windows program and the macOS app (`build.sh`) |
 | `emblem.png` | The "S" emblem alone |
 
 ## Making them again
 
-The scripts are in this folder. They are run from a working folder; their
-intermediate files go there.
+**The banner**: `python poster.py POSTER.jpg ../assets/hero.jpg`.
+POSTER.jpg is the Syndicate Wars poster (1000 x 1500, the lettering at
+the top; it is EA's artwork, not in the repository). The lettering is cut
+out by `tools/trailer/title.py`; "VR" and "+ HD MODELS" are drawn in
+Bitstream's Orbit-B BT (`C:/Windows/Fonts/ORBITBN.TTF`), whose look is
+close to the poster's lettering. The font file itself can't be shipped
+(commercial), only pictures drawn with it.
+
+The icon, and the older banner (the manual's logo and four rebuilt agents
+over the city, `compose.py`), are made as below. The scripts are run from
+a working folder; their intermediate files go there.
 
 1. **The logo**, from the GOG manual's cover (needs `pip install pymupdf`):
 

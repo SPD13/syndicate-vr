@@ -8,7 +8,7 @@ both looks. Everything is made here, with no video tool but Blender (5.0):
 | `turntable.py` | Blender: one character of `assets3d` playing one clip, the camera orbiting |
 | `tojpg.py` | A recording's TGA frames to JPEG (`--fps 30`: spreads a real-time recording on a regular rate) |
 | `music.py` | The music, synthesised with numpy (60 s, 120 BPM) |
-| `title.py` | The title: the poster's face and chrome lettering, a chrome "VR" in Orbitron (`ORBITBN.TTF`) |
+| `title.py` | The title: the poster's face and chrome lettering, a chrome "VR" in Bitstream's Orbit-B BT (`ORBITBN.TTF`, a Windows font). The launcher's banner uses them too (`launcher/art/poster.py`) |
 | `compose.py` | Every frame of the trailer: the shots, captions, the gallery, the title and end cards |
 | `encode.py` | Blender: the frames and the music into an MP4 (H.264, AAC) |
 
@@ -59,7 +59,7 @@ blender -b --factory-startup --python encode.py -- T/out T/music.wav T/syndicate
 at 16.5 s.
 
 `compose.py` holds the shot list (times, captions); it uses Windows'
-Segoe UI and Orbitron fonts and the viewer's Share Tech Mono. The title
+Segoe UI and Orbit-B BT fonts and the viewer's Share Tech Mono. The title
 and end cards need `T/poster.jpg`, the Syndicate Wars poster (1000 x
 1500, the title lettering at the top; not in the repository: it is EA's
 artwork). `title.py` cuts the lettering out by its brightness, so another

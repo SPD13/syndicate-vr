@@ -14,7 +14,7 @@ import (
 )
 
 // The artwork (launcher/art/README.md says how it was made): the banner,
-// the rebuilt agents over the game's city with the original logo; the
+// the Syndicate Wars poster's chrome lettering and face; the
 // icon, an agent close up with the game's "S".
 var (
 	//go:embed assets/hero.jpg
