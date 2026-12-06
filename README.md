@@ -1,3 +1,197 @@
+# Syndicate Wars VR
+
+Bullfrog's Syndicate Wars (1996), played in VR or on the PC with an
+upgraded 3D look. The game is the original: its rules are the
+[SyndWarsFX](https://github.com/swfans/syndwarsfx) source port's C code,
+checked turn by turn against the original game. This fork adds a VR
+front end, HD 3D models for the people, weapons and scenery, and a
+launcher that installs and updates everything.
+
+**[Download the latest release](https://github.com/SPD13/syndicate-vr/releases/latest)**:
+Windows x64, Linux x64 and arm64, macOS (Apple Silicon, untested).
+
+- [You need the original game](#you-need-the-original-game)
+- [Installing](#installing)
+- [Using the launcher](#using-the-launcher)
+- [The HD models](#the-hd-models)
+- [About SyndWarsFX, and building from source](#syndwarsfx)
+
+## You need the original game
+
+**The original game's files are mandatory.** This project contains no
+data of Syndicate Wars: no graphics, sounds, maps, texts or videos. The
+launcher copies them from your own copy, and the game doesn't start
+without them. The HD models are locked to these files too (see
+[below](#locked-to-the-original-game)).
+
+Either:
+
+- **[Syndicate Wars on GOG.com](https://www.gog.com/en/game/syndicate_wars)**
+  (recommended): it's DRM-free, and the launcher finds it by itself and
+  converts its CD audio to music; or
+- the **DOS CD** (European multi-language or American release), or a copy
+  of its files. Music can't be read from a CD folder: copy `track_1.ogg`
+  to `track_3.ogg` into `gamedata/music` yourself.
+
+Your original install isn't changed: the launcher copies what it needs.
+
+To play in VR you also need Windows and an OpenXR runtime: SteamVR,
+Meta Quest Link or another one. Without a headset, the game plays in a
+window on Windows, Linux or macOS.
+
+## Installing
+
+1. **Install Syndicate Wars** from GOG (or have the CD's files at hand).
+2. **Download the installer**, the launcher, from the
+   [latest release](https://github.com/SPD13/syndicate-vr/releases/latest):
+
+   | System | File | Start |
+   |---|---|---|
+   | Windows | `syndicate-vr-launcher-<version>-windows-x64.zip` | `syndicate-vr-launcher.exe` |
+   | Linux (PC) | `syndicate-vr-launcher-<version>-linux-x64.zip` | `syndicate-vr-launcher` |
+   | Linux (ARM64) | `syndicate-vr-launcher-<version>-linux-arm64.zip` | `syndicate-vr-launcher` |
+   | macOS (Apple Silicon) | `syndicate-vr-launcher-<version>-macos.zip` | `Syndicate Wars.app` |
+
+   The other files of the release (game files, HD models, `manifest.json`)
+   are for the launcher: it downloads them by itself.
+3. **Unzip it anywhere and start it.**
+   - Windows may show "Windows protected your PC" for a new program:
+     choose **More info**, then **Run anyway**.
+   - On Linux it needs OpenGL and X11 or XWayland, which desktops have.
+   - On macOS the app isn't signed by Apple yet. The first time,
+     right-click it, choose **Open**, then **Open** again. If macOS still
+     refuses, run `xattr -dr com.apple.quarantine "Syndicate Wars.app"`
+     in Terminal.
+4. **Check the original game it found**, then click **Install**:
+
+   ![The launcher's first page: the original game it found, the language, the install folder, music and the HD models](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-setup.png?raw=true)
+
+   - **Original game:** the launcher looks for GOG's install (on Linux,
+     through Heroic, Lutris or Wine too), or an installed SyndWarsFX. If
+     it finds nothing, click **Choose folder...** and pick GOG's folder
+     (the one with `SWARS` inside) or the CD's (the one with `GAME`
+     inside).
+   - **Language:** English, French, German, Italian, Polish, Spanish or
+     Swedish (a CD offers the languages it has).
+   - **Install folder:** where everything goes, by default
+     `%LOCALAPPDATA%\SyndicateVR` on Windows,
+     `~/.local/share/syndicate-vr` on Linux and
+     `~/Library/Application Support/SyndicateVR` on macOS.
+   - **Music:** converted from GOG's CD image.
+   - **HD models:** the upgraded look, about 190 MB. They can also be
+     added later.
+
+   The launcher downloads the game's programs, copies your original
+   files, downloads the fan expansion's level, graphics and sound
+   packages, converts the music and unlocks the HD models. Each download
+   is checked, and a cancelled or failed install leaves nothing broken.
+
+## Using the launcher
+
+Once installed, the launcher opens on this page:
+
+![The launcher's main page: Play in VR or on the PC, the starting look, the installed version and HD models, and bug reports](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/launcher-main.png?raw=true)
+
+- **Play in VR** (Windows, greyed out without an OpenXR runtime) shows
+  the mission as a 3D city on a table, played with the controllers.
+  The desktop window shows the same game.
+- **Play on the PC** plays the whole game in a window, without a
+  headset.
+- **Starting look:** the upgraded look (the HD models) or the classic
+  one. **F7** in the game switches between them at any time.
+- **Game:** the installed version and the latest release. When a new
+  release is out, the launcher offers it (at most once a day) and
+  updates the game, the HD models and itself. The previous version is
+  kept, and **Go back** returns to it.
+- **Report a bug:** when something goes wrong, press **Print Screen** in
+  the game (in VR: hold the left menu button for a second). The game
+  saves a snapshot: pictures of the screen and both eyes, the game's
+  state and its log. Pick it in the launcher and click **Open a GitHub
+  issue**: the report is saved as a zip and a new issue opens, ready to
+  fill in. Drag the zip into it.
+
+The launcher's guide, with all its options: [docs/launcher.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/launcher.md).
+
+## The HD models
+
+The upgraded look replaces the game's sprites, which are a few dozen
+pixels tall, with 3D models: all 13 kinds of people, 16 weapons, the
+items and grenades on the ground, 22 kinds of scenery objects, and the
+effects (explosions, fire, the shield). Vehicles and buildings keep the
+original game's 3D shapes.
+
+### How they were rebuilt
+
+Every person was rebuilt from the original sprites, one at a time:
+
+1. **The sprites:** each character's frames were taken from the game's
+   files, from the front, the side and the back.
+2. **A redraw:** the low-resolution sprite was redrawn as a detailed
+   picture with image AI tools, keeping its colours, clothes and
+   outline, in a realistic cyberpunk style.
+3. **A 3D model:** views of the redrawn character from four sides were
+   turned into a textured 3D model with [Tripo3D](https://www.tripo3d.ai/),
+   then corrected where the views disagreed (a back that didn't match the
+   front, a floating weapon handle).
+4. **A skeleton and moves:** the model was rigged, and given 24
+   animations: walking, running, aiming and firing light and heavy
+   weapons, kneeling, throwing, picking up, being hit, three deaths,
+   burning, and being persuaded. Most come from Adobe
+   [Mixamo](https://www.mixamo.com/), retargeted to each model.
+5. **Cloth:** the Church's capes and the punk's ponytail are simulated
+   cloth, baked into each animation.
+6. **In the game:** the weapons sit in the hands, with the left hand
+   placed on two-handed weapons. Each model plays the clip that matches
+   what the person does in the game, from the same direction.
+
+The models only change the look: the game underneath, and how it plays,
+are the original's.
+
+### Original sprites and HD models
+
+The agents of both factions:
+
+![EuroCorp agent and Church of the New Epoch agent: the original sprites next to the HD models](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/hd-agents.png?raw=true)
+
+The police, the mercenaries and the Church's High Priest:
+
+![Police, Mercenary and High Priest: the original sprites next to the HD models](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/hd-forces.png?raw=true)
+
+And the people of the cities:
+
+![The HD models of the scientist, briefcase man, shady man, leather-jacket man, the punks and the two women](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/images/hd-civilians.png?raw=true)
+
+### Locked to the original game
+
+The HD models are derived from the original game's artwork, so they are
+only for people who own the game. The pack in the releases,
+`syndicate-vr-hd-models.zip`, is **encrypted**:
+
+- Its files are encrypted with AES-256-GCM, with a random key made when
+  the pack was built.
+- That key is stored in the pack only in locked form. It can only be
+  unlocked with a key computed from four of the original game's files
+  (the same in the GOG version and on the CD).
+- When it installs the HD models, the launcher reads those files from
+  your copy of the game, unlocks the key and decrypts the models. If your
+  copy isn't there or doesn't match, the pack stays sealed, and the game
+  plays with the classic look.
+
+Without the original game the pack is unreadable. How the lock is made:
+[docs/releasing.md](https://github.com/SPD13/syndicate-vr/blob/vr/core/docs/releasing.md#the-lock).
+
+## Legal
+
+Fan-made and not affiliated with Electronic Arts. Syndicate Wars is a
+trademark of Electronic Arts. You need your own copy of the game. The
+code is licensed under the GNU GPL version 3 or later, like SyndWarsFX
+(see [COPYING](COPYING)).
+
+---
+
+*The rest of this page is SyndWarsFX's own README: the port this fork is
+built on, and how to install or build it by hand, without the launcher.*
+
 # syndwarsfx
 
 **Syndicate Wars Fan Expansion**, Open Source remake of the classic Bullfrog game.
@@ -227,6 +421,29 @@ syndwarsfx.exe /g
 
 The game will start with intro animation, and then present you with a menu where
 you can start playing.
+
+### Fixes of original bugs
+
+Some bugs of the original game change how it plays. SyndWarsFX fixes them by
+default:
+
+- Line of sight through buildings: when checking whether one person can see
+  another past a building, the original game reads the wrong memory, which
+  the renderer fills with screen data. So in the original, what was drawn
+  on screen (even the screen resolution) could change who sees whom. With
+  the fix, line of sight depends only on the game world. Some fights may
+  play out differently from the original.
+
+To play exactly as the original game, with these bugs, start it with
+`--original-bugs`:
+
+```
+./syndwarsfx -g --original-bugs
+```
+
+`--fix-bugs` switches the fixes back on; it is the default, so it is only
+needed to override an earlier `--original-bugs`. Programs that use the game
+library choose with `swcore_set_fixes()` (see `docs/swcore.md`).
 
 In case something doesn't work, check `error.log` file generated while the game
 was starting. There is also a troubleshooting page on the
