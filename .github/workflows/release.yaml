@@ -15,6 +15,10 @@ on:
         description: 'Version for the files (e.g. 0.1.0-test)'
         required: true
         default: '0.0.0-test'
+      platforms:
+        description: 'Platforms to build: all, or some of windows linux macos'
+        required: false
+        default: 'all'
 
 permissions:
   contents: write
@@ -24,6 +28,7 @@ env:
 
 jobs:
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'windows')
     runs-on: windows-latest
     defaults:
       run:
@@ -75,6 +80,7 @@ jobs:
             runner: ubuntu-22.04
           - platform: linux-arm64
             runner: ubuntu-22.04-arm
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'linux')
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +115,7 @@ jobs:
     # the game has not been built on macOS before: a failure here does not
     # stop the other platforms' release
     continue-on-error: true
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'macos')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -141,6 +148,20 @@ jobs:
         with:
           name: dist-macos
           path: build/dist/*
+      - name: Build logs
+        if: failure()
+        run: |
+          for f in build/x64/make.log build/x64/config.log; do
+            [ -f "$f" ] && { echo "== $f"; grep -n -E '(error|warning: implicit)' "$f" | grep -v -i 'DeprecationWarning' | head -60; }
+          done
+          true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-macos
+          path: |
+            build/x64/make.log
+            build/x64/config.log
 
   release:
     if: github.ref_type == 'tag'
