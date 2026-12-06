@@ -32,8 +32,16 @@ mkdir -p "$OUT"
 VERSION="${SWARS_VERSION:-$(git -C "$REPO" describe --tags --always --dirty 2>/dev/null || echo dev)}"
 
 # the libraries the game was linked with (its configure found them)
-GAME_LIBS=$(sed -n 's/^LIBS = //p' "$GAME/src/Makefile" | tr ' ' '\n' | grep -E '^-l' |
-    grep -vE '^-l(bullfrog|bfsound|swworld|swrender)$' | tr '\n' ' ')
+# (their -l, the system's -L folders and macOS's frameworks; not the game's
+# own libraries, linked whole below)
+GAME_LIBS=$(sed -n 's/^LIBS = //p' "$GAME/src/Makefile" | awk '{
+    for (i = 1; i <= NF; i++) {
+        t = $i
+        if (t == "-framework" && i < NF) { printf "%s %s ", t, $(i + 1); i++; continue }
+        if (t ~ /^-l/ && t !~ /^-l(bullfrog|bfsound|swworld|swrender)$/) printf "%s ", t
+        else if (t ~ /^-L/ && t !~ /top_builddir/) printf "%s ", t
+        else if (t ~ /^-Wl,/) printf "%s ", t
+    } }')
 GAME_LDFLAGS=$(sed -n 's/^LDFLAGS = //p' "$GAME/src/Makefile")
 SDL_INC="$(pkg-config --variable=includedir sdl2)"
 INC="-I$REPO/src -I$SDL_INC"
