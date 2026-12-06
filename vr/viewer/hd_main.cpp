@@ -36,6 +36,7 @@
 #include "table_view.h"
 #include "look_upgraded.h"
 #include "desk_window.h"
+#include "record.h"
 #include "snapshot.h"
 #if defined(__linux__)
 #include <dlfcn.h>
@@ -68,6 +69,7 @@ int main(int argc, char **argv)
     int look_arg = -1;
     std::string assets_dir = getenv("SWARS_ASSETS3D") ? getenv("SWARS_ASSETS3D") : "";
     int win_w = 1280, win_h = 960;
+    Recorder rec; // --record DIR FPS SECONDS [START]: the window's frames
     const char *screenshot = nullptr;
     double screenshot_after = 0;
     // tests: --click X Y SECONDS BUTTON (window points; 1 left, 3 right)
@@ -111,6 +113,8 @@ int main(int argc, char **argv)
             c.button = atoi(argv[++i]);
             c.step = 0;
             clicks.push_back(c);
+        } else if (!strcmp(argv[i], "--record") && i + 3 < argc) {
+            i += rec.parse(argc, argv, i);
         } else if (!strcmp(argv[i], "--screenshot") && i + 2 < argc) {
             screenshot = argv[++i];
             screenshot_after = atof(argv[++i]);
@@ -362,6 +366,16 @@ int main(int argc, char **argv)
             SDL_Event q{};
             q.type = SDL_QUIT;
             SDL_PushEvent(&q);
+        }
+        if (rec.on()) {
+            int dw = 0, dh = 0;
+            SDL_GL_GetDrawableSize(win, &dw, &dh);
+            if (!rec.frame(t - t_start, dw, dh)) {
+                rec.on_end = true;
+                SDL_Event q{};
+                q.type = SDL_QUIT;
+                SDL_PushEvent(&q);
+            }
         }
         SDL_GL_SwapWindow(win);
     }

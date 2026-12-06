@@ -61,6 +61,7 @@
 #if VR_DESKTOP_GAME
 #include "desk_window.h"
 #endif
+#include "record.h"
 #include "snapshot.h"
 #include "xr.h"
 
@@ -122,6 +123,10 @@ int main(int argc, char **argv)
     const char *screenshot = nullptr;
     double screenshot_after = 0;
     float orbit_yaw = 0.6f, orbit_pitch = 0.75f, orbit_dist = 1.6f;
+    float orbit_spin = 0; // --orbit-spin: radians a second around the table
+    bool orbit_ground = false; // --orbit-ground: aim at the ground at the table's centre
+    int opt_w = 0, opt_h = 0; // --window WxH
+    Recorder rec;
     float start_zoom = 0;
     float center_x = -1, center_z = -1;
     struct SimClick {
@@ -244,6 +249,15 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--screenshot") && i + 2 < argc) {
             screenshot = argv[++i];
             screenshot_after = atof(argv[++i]);
+        } else if (!strcmp(argv[i], "--record") && i + 3 < argc) {
+            i += rec.parse(argc, argv, i);
+        } else if (!strcmp(argv[i], "--orbit-ground")) {
+            orbit_ground = true;
+        } else if (!strcmp(argv[i], "--orbit-spin") && i + 1 < argc) {
+            orbit_spin = (float)atof(argv[++i]);
+        } else if (!strcmp(argv[i], "--window") && i + 1 < argc) {
+            if (sscanf(argv[++i], "%dx%d", &opt_w, &opt_h) != 2)
+                opt_w = opt_h = 0;
         } else if (!strcmp(argv[i], "--orbit") && i + 3 < argc) {
             orbit_yaw = (float)atof(argv[++i]);
             orbit_pitch = (float)atof(argv[++i]);
@@ -272,7 +286,7 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    int win_w = 1280, win_h = 800;
+    int win_w = opt_w > 0 ? opt_w : 1280, win_h = opt_h > 0 ? opt_h : 800;
     SDL_Window *win = SDL_CreateWindow("Syndicate Wars VR Spectator", SDL_WINDOWPOS_CENTERED,
                                        SDL_WINDOWPOS_CENTERED, win_w, win_h,
                                        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
@@ -343,6 +357,9 @@ int main(int argc, char **argv)
     Picker picker;
     std::vector<Picker::Person> people_now;
     glm::mat4 desk_view(1.0f), desk_proj(1.0f);
+    // a recording plays on a fixed clock: 1/FPS seconds of game a frame
+    if (rec.on())
+        g_fixed_clock = 0;
     double t_prev = now_seconds(), t_start = t_prev;
 #if VR_DESKTOP_GAME
     DesktopGameWorld core;
@@ -820,11 +837,20 @@ int main(int argc, char **argv)
             rend.turn = snap.hdr.gameturn + people.turn_fraction(t);
         }
         if (!use_xr) {
+            orbit_yaw += orbit_spin * dt;
             glm::vec3 eye(std::sin(orbit_yaw) * std::cos(orbit_pitch) * orbit_dist,
                           std::sin(orbit_pitch) * orbit_dist,
                           std::cos(orbit_yaw) * std::cos(orbit_pitch) * orbit_dist);
+            glm::vec3 aim(0, 0, 0);
+            if (orbit_ground) {
+                // the ground (not the table top) under the table's centre
+                glm::vec4 g = tv.map_model() *
+                              glm::vec4(tv.center.x, picker.ground_at(tv.center.x, tv.center.z), tv.center.z, 1.0f);
+                aim = glm::vec3(g);
+            }
+            eye += aim;
             eye_world = eye;
-            desk_view = glm::lookAt(eye, glm::vec3(0, 0, 0), glm::vec3(0, 1, 0));
+            desk_view = glm::lookAt(eye, aim, glm::vec3(0, 1, 0));
             desk_proj = glm::perspective(glm::radians(55.0f), (float)win_w / win_h, 0.02f, 50.0f);
         }
         glm::mat4 map_to_world = tv.map_model(), world_to_map = glm::inverse(map_to_world);
@@ -1525,6 +1551,21 @@ int main(int argc, char **argv)
                 save_screenshot(screenshot, win_w, win_h);
                 screenshot = nullptr;
                 quit = true;
+            }
+            if (rec.on()) {
+                // where the agents are, at the recording's start: for --center
+                static bool agents_logged = false;
+                if (!agents_logged && t - t_start >= rec.start) {
+                    agents_logged = true;
+                    for (const Picker::Person &pp : people_now)
+                        for (const SwvAgent &ag : snap.hud.agents)
+                            if (ag.thing == pp.thing && pp.thing != 0)
+                                logf("record: agent %u at %.0f %.0f", pp.thing, pp.p.x, pp.p.z);
+                }
+                if (!rec.frame(t - t_start, win_w, win_h))
+                    quit = true;
+                rec.advance();
+                g_fixed_clock = rec.next_time();
             }
             finish_snapshot(!VR_DESKTOP_GAME);
             SDL_GL_SwapWindow(win);

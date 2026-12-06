@@ -48,9 +48,15 @@ extern "C" {
 #include "swview.h"
 }
 
+/** A recording's fixed clock (record.h): when >= 0, now_seconds() returns
+ * it, so each frame is the same time of game however long it takes. */
+inline double g_fixed_clock = -1;
+
 /** Seconds since the program started (a steady clock). */
 static double now_seconds()
 {
+    if (g_fixed_clock >= 0)
+        return g_fixed_clock;
     static const auto start = std::chrono::steady_clock::now();
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }

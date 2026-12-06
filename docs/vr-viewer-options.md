@@ -228,6 +228,7 @@ screen, which keeps its proportions (black bars around it).
 | `--mission C,M`, `--data DIR`, `--assets DIR` | as above | `syndwars-hd.exe`: as for `syndwars-vr.exe`; without `--mission` the whole game. |
 | `--window WxH` | `1280x960` | `syndwars-hd.exe`: the window's size (resizable). |
 | `--screenshot FILE SECONDS` | off | `syndwars-hd.exe`: saves the window as a PPM image, and the game's own frame of that turn as `FILE.game.ppm`, then quits. |
+| `--record DIR FPS SECONDS [START]` | off | `syndwars-hd.exe`: saves the window's frames as `DIR/f00000.tga`... from START for SECONDS, then quits. The game keeps its own pace: the frames are taken as they come, their times in `DIR/times.txt` (`tools/trailer/tojpg.py --fps` spreads them on a regular rate). |
 | `--click X Y SECONDS BUTTON` | off | `syndwars-hd.exe`: a click at window point X, Y (button 1 left, 3 right), through the game's own input. |
 | `SWARS_HD_GL_CLASSIC=1` | off | `syndwars-hd.exe`, upgraded look: the world in GL without the models, to compare with the game's frame. |
 
@@ -270,6 +271,10 @@ says it for 3 seconds.
 | `--companion game\|table` | `game` | With a headset: what the desktop window shows. `game`: the original desktop game (`syndwars-vr.exe`). `table`: the 3D table program (`syndwars-vr-table.exe`) mirroring the headset's left eye, with the game core alone. |
 | `--desktop` | off | No headset: the 3D table in a desktop window with an orbit camera (`syndwars-vr-table.exe`). Also used when no headset or OpenXR runtime is available. |
 | `--orbit YAW PITCH DIST` | `0.6 0.75 1.6` | Desktop camera: angle around the table (radians), height angle (radians), distance (metres). The mouse drag and wheel change it at runtime. |
+| `--orbit-spin RAD` | `0` | Desktop camera: turns around the table by RAD radians a second (videos). |
+| `--orbit-ground` | off | Desktop camera: aims at the ground at the table's centre (the desktop's camera point, the agents) rather than at the table top's centre, which lies above or below the city's ground: close views then show what is at the centre. |
+| `--window WxH` | `1280x800` | Desktop: the window's size. |
+| `--record DIR FPS SECONDS [START]` | off | Desktop: saves the window's frames as `DIR/f00000.tga`... (uncompressed, for videos) from START for SECONDS, then quits. The game plays on a fixed clock meanwhile: each frame is 1/FPS seconds of game however long it takes, so the frames make a smooth video. The log gives the agents' map positions at START. `tools/trailer/` makes videos from them. |
 | `--screenshot FILE SECONDS` | off | Desktop: saves the window as a PPM image after that many seconds, then quits. |
 | `--click X Y SECONDS BUTTON` | off | Desktop: simulates a mouse click at window pixel X, Y (button 1 left, 2 right). Can be repeated. |
 | `--press X Y SECONDS BUTTON HOLD` | off | Desktop: as `--click`, with the button held for HOLD seconds (charging weapons). |
